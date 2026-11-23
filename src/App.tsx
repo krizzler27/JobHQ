@@ -43,6 +43,7 @@ import { ProfileSettingsView } from './components/ProfileSettingsView';
 import { ScanLogView } from './components/ScanLogView';
 import { StatsView } from './components/StatsView';
 import { useToast } from './context/ToastContext';
+import { openExternalUrl } from './utils/externalLink';
 import type {
   Application,
   ApplicationStatus,
@@ -278,6 +279,44 @@ export default function App() {
         .catch(() => {});
     }
   }, []);
+
+  // Global external link interception: In desktop (Tauri) and web mode, intercept clicks
+  // on external links, strictly enforce HTTPS, open in the system default browser,
+  // or fall back to copying the link to clipboard with an immediate toast notification.
+  useEffect(() => {
+    const handleDocumentClick = (e: MouseEvent) => {
+      // Ignore clicks with modifier keys (let user open in background if desired in web)
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!anchor) return;
+
+      const href = anchor.getAttribute('href');
+      if (!href) return;
+
+      // Check if external HTTPS link or explicitly targeted for external tab
+      const isHttps = href.startsWith('https://');
+      const isBlank = anchor.getAttribute('target') === '_blank';
+
+      if (isHttps || isBlank) {
+        e.preventDefault();
+        openExternalUrl(href, {
+          showToast: (type, title, opts) => {
+            if (type === 'warning') toast.warning(title, opts);
+            else if (type === 'error') toast.error(title, opts);
+            else if (type === 'info') toast.info(title, opts);
+            else toast.success(title, opts);
+          },
+        });
+      }
+    };
+
+    document.addEventListener('click', handleDocumentClick);
+    return () => {
+      document.removeEventListener('click', handleDocumentClick);
+    };
+  }, [toast]);
 
   useEffect(() => {
     loadAllData();
