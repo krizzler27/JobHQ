@@ -593,7 +593,8 @@ export default function App() {
     }
 
     const res = await api.updateAlertStatus(id, status);
-    await loadAllData();
+    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+    void loadAllData();
     if (status === 'applied' && res.created_application) {
       const msg = `Added "${res.created_application.role_title}" (${res.created_application.source_platform}) to Applied.`;
       setBanner({
