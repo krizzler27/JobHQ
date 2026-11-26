@@ -472,6 +472,7 @@ class ImapSyncService:
                         {
                             "job_title": item["job_title"],
                             "company_name": item["company_name"],
+                            "location": item.get("location", ""),
                             "source_app": alert_source_app,
                             "relevance_score": score,
                             "relevance_reason": reason,

@@ -210,17 +210,10 @@ impl SidecarState {
 
         // In onedir mode, child is directly the Python process.
         // Attempt clean termination via child.kill() followed by wait().
+        // The Windows Job Object (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) also guarantees
+        // the entire process tree is terminated on exit without spawning taskkill.exe.
         let _ = child.kill();
         let _ = child.wait();
-
-        #[cfg(target_os = "windows")]
-        {
-          // Defensive cleanup fallback in case native child.kill() leaves conhost or threads
-          let mut check_cmd = std::process::Command::new("taskkill");
-          check_cmd.args(["/F", "/PID", &pid.to_string()]);
-          check_cmd.creation_flags(0x08000000);
-          let _ = check_cmd.status();
-        }
       }
     }
   }

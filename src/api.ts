@@ -51,7 +51,8 @@ export function isTauriEnvironment(): boolean {
   );
 }
 
-// Detect whether frontend is running inside Tauri WebView (by protocol/host or Tauri internals)
+// Re-export JobAlert type for direct consumers
+export type { JobAlert } from './types';
 export function getApiBase(): string {
   if (isTauriEnvironment()) {
     return 'http://127.0.0.1:3001';

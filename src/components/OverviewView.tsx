@@ -360,10 +360,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                             <span>{alert.company_name}</span>
                           </>
                         )}
-                        <span aria-hidden="true" className="text-[#e5e3dc]">·</span>
-                        <span className="font-mono-tabular px-2 py-0.5 rounded-full bg-[#107e3e]/10 border border-[#107e3e]/20 text-[#107e3e] text-[11px] font-bold">
-                          {alert.relevance_score}% match
-                        </span>
+                        {alert.location && (
+                          <>
+                            <span aria-hidden="true" className="text-[#e5e3dc]">·</span>
+                            <span>{alert.location}</span>
+                          </>
+                        )}
                       </div>
                     </div>
 

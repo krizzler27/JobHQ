@@ -75,6 +75,8 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
   const [sortField, setSortField] = useState<AppSortField>('last_update_date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [groupBy, setGroupBy] = useState<AppGroupBy>('none');
+  const [locationFilter, setLocationFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState<'all' | '1' | '3' | '7'>('all');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -97,8 +99,26 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
     setPage(1);
   };
 
+  const uniqueLocations = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of applications) {
+      const loc = (a.location || '').trim();
+      if (loc) set.add(loc);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [applications]);
+
   const sortedApps = useMemo(() => {
-    const copy = [...applications];
+    const cutoffMs =
+      dateFilter === 'all' ? 0 : Date.now() - Number(dateFilter) * 24 * 60 * 60 * 1000;
+    const copy = applications.filter((a) => {
+      if (locationFilter !== 'all' && (a.location || '').trim() !== locationFilter) return false;
+      if (cutoffMs > 0) {
+        const ts = Date.parse(a.applied_date || a.last_update_date || '');
+        if (!Number.isFinite(ts) || ts < cutoffMs) return false;
+      }
+      return true;
+    });
     const mult = sortDir === 'asc' ? 1 : -1;
     copy.sort((a, b) => {
       if (sortField === 'status') {
@@ -112,7 +132,7 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
       return (b.updated_at || '').localeCompare(a.updated_at || '');
     });
     return copy;
-  }, [applications, sortField, sortDir]);
+  }, [applications, locationFilter, dateFilter, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(sortedApps.length / pageSize));
   useEffect(() => {
@@ -247,13 +267,43 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
             >
               <option value="last_update_date">Last Updated</option>
               <option value="applied_date">Applied Date</option>
-              <option value="role_title">Role Title</option>
               <option value="company">Company</option>
-              <option value="status">Stage</option>
-              <option value="source_platform">Source</option>
-              <option value="location">Location</option>
             </select>
           </label>
+
+          {uniqueLocations.length > 0 && (
+            <select
+              value={locationFilter}
+              onChange={(e) => {
+                setLocationFilter(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Filter by location"
+              className="rounded-lg border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] px-2.5 py-1 text-xs text-[#12141d] dark:text-slate-200 focus:border-[#234aff] focus:outline-none max-w-[160px]"
+            >
+              <option value="all">All Locations</option>
+              {uniqueLocations.map((loc) => (
+                <option key={loc} value={loc}>
+                  {loc}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <select
+            value={dateFilter}
+            onChange={(e) => {
+              setDateFilter(e.target.value as 'all' | '1' | '3' | '7');
+              setPage(1);
+            }}
+            aria-label="Filter by date"
+            className="rounded-lg border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] px-2.5 py-1 text-xs text-[#12141d] dark:text-slate-200 focus:border-[#234aff] focus:outline-none"
+          >
+            <option value="all">All Time</option>
+            <option value="1">Last 1 Day</option>
+            <option value="3">Last 3 Days</option>
+            <option value="7">Last 7 Days</option>
+          </select>
 
           <button
             type="button"
