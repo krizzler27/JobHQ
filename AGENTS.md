@@ -93,6 +93,7 @@ When working on this codebase, all AI agents must adhere to the following workfl
 
 ### A. Git & Permissions Guardrails
 - **File Operations Tooling**: Use native file editing/writing tools for creating or modifying files. Never use bash or powershell commands to create, move, or delete files to avoid file creation, deletion, sandbox, and access issues.
+- **Fail-Fast & Prompt on Tool / Access Failures**: If a tool call fails repeatedly (2 consecutive failures) or encounters permission/access errors (e.g. `Access is denied`, `EPERM`, sandbox blocks), **DO NOT enter an automatic retry loop** or escalate to sandbox bypass/workaround commands. Immediately stop, explain the failure clearly to the user, and prompt for guidance/permission (allow, adjust, or abort).
 - **NEVER commit or push without explicit user approval**: Always show what was changed, state modified/created files, and wait for confirmation before staging or committing.
 - **Do Not Commit Working / Roadmap Files**: Temporary planning documents (e.g. `BACKGROUND_JOBS_ROADMAP.md`), scratch notes, or temporary test artifacts must remain strictly untracked.
 - **Clean Commits**: Follow Conventional Commits format (e.g. `feat(backend): ...`, `fix(ui): ...`).
@@ -100,13 +101,31 @@ When working on this codebase, all AI agents must adhere to the following workfl
 ### B. Communication & Domain Boundaries
 - **Interactive Step-by-Step Updates**: Explain what is being investigated or run before executing. Do not run silent batches of complex operations.
 - **Speech-to-Text Tolerance**: The user frequently uses speech-to-text. Intelligently deduce phonetic, punctuation, or grammar typos. If an instruction is genuinely ambiguous, ask for clarification directly.
-- **Domain Boundaries**: If another agent or user is actively working on a specific domain (e.g. frontend redesign in `src/`), do not touch, format, or re-stage files in that domain.
+- **Domain Boundaries & Scope Guardrails**: If another agent or user is actively working on a specific domain (e.g. frontend redesign in `src/`), do not touch, format, or re-stage files in that domain. Strictly touch only files required for the immediate task.
+- **High-Visibility Tech Debt Radar**: If messy code, untyped structures, or adjacent edge cases are spotted during investigation, **DO NOT silently fix them or let them slide**. Flag them prominently in **bold** under a dedicated section in your final response:
+  > ⚠️ **Out-of-Scope Tech Debt / Edge Case Detected**: `[path/to/file#Lxx]`: Description of issue.
+
+### C. Context Economy & Token Conservation
+- **Surgical File Reads**: Never read entire large files (>100 lines) into context when inspecting localized functions. Use targeted line ranges (`StartLine`, `EndLine`).
+- **Trim Logs & Error Dumps**: Do not echo hundreds of lines of passing test output or terminal logs. Extract and report only the exact failing assertion, error code, or stack trace.
+- **Anti-Spiral Bug Circuit Breaker**:
+  - Must have an **evidence gate**: Pinpoint the exact line number, traceback, or reproduction step before modifying code.
+  - Maximum **2 failed fix attempts**: If a fix fails verification twice, halt immediately. Do not make blind 3rd attempts. Summarize findings and prompt the user (proposing escalation to an isolated sub-agent or manual steer).
 
 ---
 
 ## 6. Verification & Testing Guardrails
 
-Always run and verify both suites before completing tasks or proposing commits:
+Run testing suites proportionally to the scope and blast radius of the changes:
+
+### A. Simple Edits & Chores (Bypass Full Test Suites)
+- **Scope**: Minor copy updates, pure documentation/comment fixes, small style/CSS tweaks, lightweight UI text adjustments, or isolated filter tweaks that do not touch business calculations, state stores, or database schemas.
+- **Rule**: **Do NOT run full frontend and backend test suites**.
+- **Requirement**: Perform targeted sanity checks only (e.g. verify the file compiles or run single-file lint/type-check `npm run lint` only if structural TypeScript interfaces were altered).
+
+### B. Core Features, Bug Fixes & Refactoring (Full Verification)
+- **Scope**: Changes touching domain services, repositories, worker schedules, database migrations, state machines, API endpoints, or core UI state managers.
+- **Rule**: Run and verify both suites before completing tasks or proposing commits:
 
 ```bash
 # Frontend type check & unit tests:
