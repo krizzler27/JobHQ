@@ -8,6 +8,7 @@ import {
   Check,
   ExternalLink,
   Layers,
+  MapPin,
   MoreVertical,
   RefreshCw,
   Search,
@@ -34,14 +35,9 @@ interface JobAlertsViewProps {
   onFilterEmail: (alert: JobAlert) => void;
 }
 
-type AlertSortField =
-  | 'relevance_score'
-  | 'received_at'
-  | 'job_title'
-  | 'company_name'
-  | 'source_app';
+type AlertSortField = 'received_at' | 'company_name';
 
-type AlertGroupBy = 'none' | 'status' | 'source_app' | 'match_tier';
+type AlertGroupBy = 'none' | 'status' | 'source_app';
 
 const STATUS_ORDER: Record<JobAlertStatus, number> = {
   suggested: 0,
@@ -72,18 +68,16 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
   onBulkUpdateStatus,
   onDeleteAlert,
   onMoveWrongAlert,
-  onDismissBelowScore,
-  onRescore,
   onOpenBatchDelete,
   onFilterEmail,
 }) => {
   const [statusFilter, setStatusFilter] = useState<JobAlertStatus | 'all'>('suggested');
   const [sourceFilter, setSourceFilter] = useState('all');
-  const [relevantOnly, setRelevantOnly] = useState(true);
+  const [locationFilter, setLocationFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState<'all' | '1' | '3' | '7'>('all');
   const [search, setSearch] = useState('');
-  const [rescoring, setRescoring] = useState(false);
 
-  const [sortField, setSortField] = useState<AlertSortField>('relevance_score');
+  const [sortField, setSortField] = useState<AlertSortField>('received_at');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [groupBy, setGroupBy] = useState<AlertGroupBy>('none');
   const [page, setPage] = useState(1);
@@ -131,14 +125,29 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
     });
   };
 
+  const uniqueLocations = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of alerts) {
+      const loc = (a.location || '').trim();
+      if (loc) set.add(loc);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [alerts]);
+
   const filteredAndSorted = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const cutoffMs =
+      dateFilter === 'all' ? 0 : Date.now() - Number(dateFilter) * 24 * 60 * 60 * 1000;
     const list = alerts.filter((a) => {
       if (statusFilter !== 'all' && a.status !== statusFilter) return false;
       if (sourceFilter !== 'all' && a.source_app !== sourceFilter) return false;
-      if (relevantOnly && a.relevance_score < 40) return false;
+      if (locationFilter !== 'all' && (a.location || '').trim() !== locationFilter) return false;
+      if (cutoffMs > 0) {
+        const ts = Date.parse(a.received_at || '');
+        if (!Number.isFinite(ts) || ts < cutoffMs) return false;
+      }
       if (q) {
-        const hay = `${a.job_title} ${a.company_name} ${a.source_app}`.toLowerCase();
+        const hay = `${a.job_title} ${a.company_name} ${a.location || ''} ${a.source_app}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -146,25 +155,19 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
 
     const mult = sortDir === 'asc' ? 1 : -1;
     list.sort((a, b) => {
-      if (sortField === 'relevance_score') {
-        if (a.relevance_score !== b.relevance_score) {
-          return (a.relevance_score - b.relevance_score) * mult;
-        }
-        return (b.received_at || '').localeCompare(a.received_at || '');
-      }
       const av = String(a[sortField] || '').toLowerCase();
       const bv = String(b[sortField] || '').toLowerCase();
       if (av !== bv) return av.localeCompare(bv) * mult;
-      return b.relevance_score - a.relevance_score;
+      return (b.received_at || '').localeCompare(a.received_at || '');
     });
 
     return list;
-  }, [alerts, statusFilter, sourceFilter, relevantOnly, search, sortField, sortDir]);
+  }, [alerts, statusFilter, sourceFilter, locationFilter, dateFilter, search, sortField, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize));
   useEffect(() => {
     setPage(1);
-  }, [statusFilter, sourceFilter, relevantOnly, search, sortField, sortDir, groupBy]);
+  }, [statusFilter, sourceFilter, locationFilter, dateFilter, search, sortField, sortDir, groupBy]);
 
   useEffect(() => {
     if (page > totalPages) {
@@ -238,12 +241,6 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
         gLabel = STATUS_META[item.status]?.label || item.status;
         gTone = STATUS_META[item.status]?.tone || 'text-slate-800';
         gOrder = STATUS_ORDER[item.status] ?? 99;
-      } else if (groupBy === 'match_tier') {
-        const tier = getMatchTier(item.relevance_score);
-        gKey = tier.key;
-        gLabel = tier.label;
-        gTone = tier.tone;
-        gOrder = tier.order;
       } else {
         gLabel = item.source_app?.trim() || 'Direct Alert';
         gKey = gLabel.toLowerCase();
@@ -264,15 +261,6 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
 
   const handleGroupChange = (nextGroup: AlertGroupBy) => {
     setGroupBy(nextGroup);
-  };
-
-  const handleRescore = async () => {
-    setRescoring(true);
-    try {
-      await onRescore();
-    } finally {
-      setRescoring(false);
-    }
   };
 
   return (
@@ -309,39 +297,30 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
           </div>
 
           <select
-            value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs bg-white dark:bg-[#182030] border border-[#e5e3dc] dark:border-slate-700 rounded-lg text-stone-700 dark:text-slate-300 focus:border-[#234aff] focus:outline-none shadow-2xs"
+            value={locationFilter}
+            onChange={(e) => setLocationFilter(e.target.value)}
+            aria-label="Filter by location"
+            className="rounded-lg border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] px-2.5 py-1.5 text-xs text-stone-700 dark:text-slate-300 focus:border-[#234aff] focus:outline-none shadow-2xs max-w-[180px]"
           >
-            <option value="all">All Source Apps</option>
-            {sources.map((src) => (
-              <option key={src} value={src}>
-                {src}
+            <option value="all">All Locations</option>
+            {uniqueLocations.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
               </option>
             ))}
           </select>
 
-          <button
-            type="button"
-            onClick={() => setRelevantOnly((v) => !v)}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 shadow-2xs ${
-              relevantOnly
-                ? 'bg-[#234aff]/10 dark:bg-blue-950/40 border-[#234aff]/25 dark:border-blue-900/60 text-[#234aff] dark:text-blue-300'
-                : 'bg-white dark:bg-[#182030] border-[#e5e3dc] dark:border-slate-700 text-stone-700 dark:text-slate-300 hover:bg-[#eeece6]/40 dark:hover:bg-slate-800'
-            }`}
+          <select
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value as 'all' | '1' | '3' | '7')}
+            aria-label="Filter by date"
+            className="rounded-lg border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] px-2.5 py-1.5 text-xs text-stone-700 dark:text-slate-300 focus:border-[#234aff] focus:outline-none shadow-2xs"
           >
-            {relevantOnly ? 'Relevant Only (>=40%)' : 'Showing All Titles'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleRescore}
-            disabled={rescoring}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-slate-300 bg-white dark:bg-[#182030] border border-[#e5e3dc] dark:border-slate-700 hover:bg-[#eeece6]/40 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap shrink-0 disabled:opacity-60 shadow-2xs transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${rescoring ? 'animate-spin' : ''}`} />
-            Re-score
-          </button>
+            <option value="all">All Time</option>
+            <option value="1">Last 1 Day</option>
+            <option value="3">Last 3 Days</option>
+            <option value="7">Last 7 Days</option>
+          </select>
 
           {alerts.length > 0 && (
             <button
@@ -352,7 +331,8 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
                   Boolean(
                     statusFilter !== 'all' ||
                       sourceFilter !== 'all' ||
-                      relevantOnly ||
+                      locationFilter !== 'all' ||
+                      dateFilter !== 'all' ||
                       search.trim(),
                   ),
                 )
@@ -361,25 +341,6 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
             >
               <Trash2 className="w-3.5 h-3.5" />
               Batch Delete
-            </button>
-          )}
-
-          {lowScoreCount > 0 && (
-            <button
-              type="button"
-              disabled={bulkBusy}
-              onClick={async () => {
-                setBulkBusy(true);
-                try {
-                  await onDismissBelowScore(40);
-                } finally {
-                  setBulkBusy(false);
-                }
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-stone-700 dark:text-slate-300 bg-white dark:bg-[#182030] border border-[#e5e3dc] dark:border-slate-700 hover:bg-[#eeece6]/40 dark:hover:bg-slate-800 rounded-lg whitespace-nowrap shrink-0 disabled:opacity-60 shadow-2xs transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-              Dismiss &lt;40% ({lowScoreCount})
             </button>
           )}
         </div>
@@ -396,11 +357,8 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
               onChange={(e) => setSortField(e.target.value as AlertSortField)}
               className="rounded-lg border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] px-2.5 py-1 text-xs text-stone-800 dark:text-slate-200 focus:border-[#234aff] focus:outline-none"
             >
-              <option value="relevance_score">Match Score</option>
               <option value="received_at">Received Date</option>
-              <option value="job_title">Job Title</option>
               <option value="company_name">Company</option>
-              <option value="source_app">Source App</option>
             </select>
           </label>
 
@@ -535,12 +493,6 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
 
               <div className="divide-y divide-[#e5e3dc]/70 dark:divide-slate-800/60">
                 {bucket.items.map((item) => {
-                  const scoreColor =
-                    item.relevance_score >= 70
-                      ? 'text-emerald-700 dark:text-emerald-400 font-bold'
-                      : item.relevance_score >= 40
-                      ? 'text-[#234aff] dark:text-blue-400 font-bold'
-                      : 'text-stone-500 dark:text-slate-400';
                   return (
                     <div
                       key={item.id}
@@ -566,14 +518,16 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
                                 at {item.company_name}
                               </span>
                             )}
+                            {item.location && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-stone-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:text-slate-300 border border-[#e5e3dc] dark:border-slate-700">
+                                <MapPin className="w-3 h-3 text-stone-400 dark:text-slate-400 shrink-0" />
+                                <span>{item.location}</span>
+                              </span>
+                            )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-slate-400">
                             <span className="font-medium text-[#234aff] dark:text-blue-400">
                               From {item.source_app}
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span className={`font-mono-tabular ${scoreColor}`}>
-                              {item.relevance_score}% match
                             </span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono-tabular">

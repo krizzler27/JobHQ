@@ -50,6 +50,7 @@ export interface JobAlert {
   id: number;
   job_title: string;
   company_name: string;
+  location?: string;
   source_app: string;
   relevance_score: number;
   relevance_reason: string;

@@ -66,6 +66,64 @@ fn create_kill_on_close_job() -> Result<JobHandle, String> {
   }
 }
 
+/// Open an external URL safely in the user's default OS browser.
+/// Strictly enforces https:// to prevent malicious scheme execution.
+#[tauri::command]
+fn open_external(url: String) -> Result<(), String> {
+  let trimmed = url.trim();
+  if !trimmed.starts_with("https://") {
+    return Err("Only HTTPS URLs are allowed to be opened externally.".to_string());
+  }
+
+  #[cfg(target_os = "windows")]
+  {
+    use std::ffi::OsStr;
+    use std::iter::once;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let operation: Vec<u16> = OsStr::new("open").encode_wide().chain(once(0)).collect();
+    let file: Vec<u16> = OsStr::new(trimmed).encode_wide().chain(once(0)).collect();
+
+    let result = unsafe {
+      ShellExecuteW(
+        std::ptr::null_mut(),
+        operation.as_ptr(),
+        file.as_ptr(),
+        std::ptr::null(),
+        std::ptr::null(),
+        SW_SHOWNORMAL as i32,
+      )
+    };
+
+    // ShellExecute returns HINSTANCE > 32 on success
+    if result as usize > 32 {
+      Ok(())
+    } else {
+      Err(format!("ShellExecuteW failed with code {}", result as usize))
+    }
+  }
+
+  #[cfg(target_os = "macos")]
+  {
+    std::process::Command::new("open")
+      .arg(trimmed)
+      .spawn()
+      .map(|_| ())
+      .map_err(|e| format!("Failed to open URL via macos open: {}", e))
+  }
+
+  #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+  {
+    std::process::Command::new("xdg-open")
+      .arg(trimmed)
+      .spawn()
+      .map(|_| ())
+      .map_err(|e| format!("Failed to open URL via xdg-open: {}", e))
+  }
+}
+
 #[cfg(target_os = "windows")]
 fn assign_process_to_job(job: &JobHandle, child: &std::process::Child) -> Result<(), String> {
   use windows_sys::Win32::Foundation::GetLastError;
@@ -152,17 +210,10 @@ impl SidecarState {
 
         // In onedir mode, child is directly the Python process.
         // Attempt clean termination via child.kill() followed by wait().
+        // The Windows Job Object (JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) also guarantees
+        // the entire process tree is terminated on exit without spawning taskkill.exe.
         let _ = child.kill();
         let _ = child.wait();
-
-        #[cfg(target_os = "windows")]
-        {
-          // Defensive cleanup fallback in case native child.kill() leaves conhost or threads
-          let mut check_cmd = std::process::Command::new("taskkill");
-          check_cmd.args(["/F", "/PID", &pid.to_string()]);
-          check_cmd.creation_flags(0x08000000);
-          let _ = check_cmd.status();
-        }
       }
     }
   }
@@ -328,6 +379,7 @@ pub fn run() {
 
       Ok(())
     })
+    .invoke_handler(tauri::generate_handler![open_external])
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
     .run(move |_app_handle, event| {

@@ -140,6 +140,17 @@ class ModularBackendTests(unittest.TestCase):
         )
         self.assertTrue(len(titles) >= 1)
 
+        # Multi-line LinkedIn format alert extraction test
+        multiline_titles = extract_job_alert_titles(
+            subject="Jobs recommended for you: Software Engineer and more",
+            body="Software Engineer (India)\nAthelas · Bengaluru (Remote)\nView job: https://www.linkedin.com/comm/jobs/view/3998877",
+            link_items=[("https://www.linkedin.com/comm/jobs/view/3998877", "Software Engineer (India)")],
+        )
+        self.assertEqual(len(multiline_titles), 1)
+        self.assertEqual(multiline_titles[0]["job_title"], "Software Engineer (India)")
+        self.assertEqual(multiline_titles[0]["company_name"], "Athelas")
+        self.assertIn("Bengaluru (Remote)", multiline_titles[0]["location"])
+
         score, _reason = score_job_title(
             "Senior Backend Engineer",
             "Stripe",

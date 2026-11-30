@@ -317,20 +317,29 @@ def extract_job_alert_titles(
                     {
                         "job_title": q.strip(),
                         "company_name": "",
+                        "location": "",
                         "job_url": match_job_alert_link(q.strip(), "", clean_links),
                     }
                 )
 
-    for raw_line in body.splitlines():
+    raw_lines = body.splitlines()
+    num_lines = len(raw_lines)
+    idx = 0
+    while idx < num_lines:
+        raw_line = raw_lines[idx]
         line = re.sub(r"^[•\-\*\d.)\s]+", "", raw_line).strip()
         if len(line) < 5 or len(line) > 110:
+            idx += 1
             continue
         low = line.lower()
         if any(noise in low for noise in NOISE_LINE_PATTERNS):
+            idx += 1
             continue
         if re.match(r"^[\$\€\£\d,\s\-kK/]+(?:year|yr|hr|hour|month)?$", line, re.IGNORECASE):
+            idx += 1
             continue
         if low.startswith(("hi ", "hello ", "dear ", "new jobs", "based on your")):
+            idx += 1
             continue
 
         # Exclude bulleted job responsibilities/action verbs often found in broadcast descriptions
@@ -338,6 +347,7 @@ def extract_job_alert_titles(
             r"^(?:support|troubleshoot|collect|perform|participate|assist|escalate|manage|ensure|collaborate|maintain|develop|build|design|write|create|deliver|implement|monitor|configure)\s+",
             low,
         ):
+            idx += 1
             continue
 
         has_role_word = any(w in low for w in ROLE_HINT_WORDS)
@@ -346,19 +356,76 @@ def extract_job_alert_titles(
 
         title = line
         company = ""
+        location = ""
+
         if at_match and has_role_word:
             title = at_match.group(1).strip()
             company = at_match.group(2).strip()
-        elif dash_match and has_role_word:
+
+        if not has_role_word:
+            idx += 1
+            continue
+
+        # Multi-line lookahead: check line 1 and line 2 for:
+        #   Format A: "Company · Location (Remote/On-site)"
+        #   Format B: Line 1 = "Company", Line 2 = "Location" (common in LinkedIn plain-text digests)
+        lines_consumed = 1
+        non_empty_next: list[tuple[int, str]] = []
+        for next_offset in (1, 2, 3):
+            if idx + next_offset >= num_lines:
+                break
+            nxt_raw = raw_lines[idx + next_offset].strip()
+            nxt_clean = re.sub(r"^[•\-\*\d.)\s]+", "", nxt_raw).strip()
+            if not nxt_clean or nxt_clean.startswith("---"):
+                continue
+            if len(nxt_clean) > 120:
+                break
+            nxt_low = nxt_clean.lower()
+            if (
+                any(noise in nxt_low for noise in NOISE_LINE_PATTERNS)
+                or nxt_low.startswith(("view job", "http", "apply", "easy apply", "actively hiring"))
+            ):
+                break
+            # Stop if we hit another job title
+            if any(w in nxt_low for w in ROLE_HINT_WORDS) and len(non_empty_next) == 0:
+                break
+            non_empty_next.append((next_offset, nxt_clean))
+            if len(non_empty_next) >= 2:
+                break
+
+        if non_empty_next:
+            first_offset, first_line = non_empty_next[0]
+            first_low = first_line.lower()
+            delim_match = re.split(r"\s+[·•|]\s+|\s+-\s+", first_line)
+            if len(delim_match) >= 2:
+                cand_co = delim_match[0].strip()
+                cand_loc = " · ".join(d.strip() for d in delim_match[1:] if d.strip())
+                if 1 <= len(cand_co) <= 60 and not any(w in cand_co.lower() for w in ROLE_HINT_WORDS):
+                    company = cand_co
+                    location = cand_loc
+                    lines_consumed = first_offset + 1
+            elif len(non_empty_next) >= 2:
+                second_offset, second_line = non_empty_next[1]
+                if 1 <= len(first_line) <= 60 and 1 <= len(second_line) <= 60:
+                    company = first_line
+                    location = second_line
+                    lines_consumed = second_offset + 1
+            elif any(workplace in first_low for workplace in ("remote", "hybrid", "on-site", "onsite")):
+                location = first_line
+                lines_consumed = first_offset + 1
+            elif 1 <= len(first_line) <= 60:
+                company = first_line
+                lines_consumed = first_offset + 1
+
+        if not company and dash_match and has_role_word:
             left = dash_match.group(1).strip()
             right = dash_match.group(2).strip()
             if any(w in left.lower() for w in ROLE_HINT_WORDS):
                 title = left
                 if not any(loc in right.lower() for loc in ("remote", "hybrid", "full-time", "part-time", "contract")):
                     company = right
-
-        if not has_role_word:
-            continue
+                else:
+                    location = right
 
         norm = re.sub(r"\s+", " ", title.lower()).strip()
         if norm not in seen and len(title) >= 5:
@@ -367,11 +434,16 @@ def extract_job_alert_titles(
                 {
                     "job_title": title,
                     "company_name": company,
+                    "location": location,
                     "job_url": match_job_alert_link(title, company, clean_links),
                 }
             )
+            idx += lines_consumed
             if len(candidates) >= 20:
                 break
+            continue
+
+        idx += 1
 
     if not candidates and clean_links:
         for url, anchor in clean_links:
@@ -391,6 +463,7 @@ def extract_job_alert_titles(
                         {
                             "job_title": a_clean,
                             "company_name": "",
+                            "location": "",
                             "job_url": url,
                         }
                     )

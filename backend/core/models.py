@@ -73,6 +73,7 @@ class JobAlert(Base, SerializerMixin):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     job_title: Mapped[str] = mapped_column(String(160), nullable=False)
     company_name: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     source_app: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
     relevance_score: Mapped[int] = mapped_column(Integer, nullable=False, default=50, index=True)
     relevance_reason: Mapped[str] = mapped_column(String(255), nullable=False, default="")
