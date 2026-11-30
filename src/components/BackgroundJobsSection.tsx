@@ -70,6 +70,7 @@ export const BackgroundJobsSection: React.FC<BackgroundJobsSectionProps> = ({
   const [runningMap, setRunningMap] = useState<Record<string, boolean>>({});
   const [justCompletedMap, setJustCompletedMap] = useState<Record<string, boolean>>({});
   const [savingMap, setSavingMap] = useState<Record<string, boolean>>({});
+  const [thresholdDrafts, setThresholdDrafts] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
   const handleToggle = async (worker: WorkerConfig) => {
@@ -101,10 +102,19 @@ export const BackgroundJobsSection: React.FC<BackgroundJobsSectionProps> = ({
   };
 
   const handleThresholdChange = async (worker: WorkerConfig, days: number) => {
+    if (!Number.isInteger(days) || days < 1 || days > 365) {
+      toast.error('Invalid threshold', 'Please enter a whole number between 1 and 365 days.');
+      return;
+    }
     setSavingMap((prev) => ({ ...prev, [worker.name]: true }));
     try {
       await onUpdateWorker(worker.name, { threshold_days: days });
-      toast.success('Threshold Updated', `${worker.title} retention rule set to ${days} days.`);
+      setThresholdDrafts((prev) => {
+        const next = { ...prev };
+        delete next[worker.name];
+        return next;
+      });
+      toast.success('Threshold Updated', `${worker.title} rule set to ${days} day${days === 1 ? '' : 's'}.`);
     } catch (err) {
       toast.error('Failed to update threshold', err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -269,24 +279,76 @@ export const BackgroundJobsSection: React.FC<BackgroundJobsSectionProps> = ({
 
                 {/* Interval / Threshold Selector and Manual Run */}
                 <div className="flex flex-wrap items-center gap-3">
-                  {worker.threshold_options && worker.threshold_options.length > 0 && (
+                  {worker.name === 'auto_ghost' ? (
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs text-stone-500 dark:text-slate-400">
                         {worker.threshold_label || 'Threshold'}:
                       </span>
-                      <select
-                        value={worker.threshold_days ?? worker.threshold_options[0].value}
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        step={1}
+                        aria-label={worker.threshold_label || 'Ghost threshold days'}
+                        value={
+                          thresholdDrafts[worker.name] ??
+                          String(worker.threshold_days ?? 10)
+                        }
                         disabled={isSaving}
-                        onChange={(e) => handleThresholdChange(worker, parseInt(e.target.value, 10))}
-                        className="rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-xs font-semibold text-stone-800 dark:text-slate-200 px-2.5 py-1.5 focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none disabled:opacity-60"
-                      >
-                        {worker.threshold_options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(e) =>
+                          setThresholdDrafts((prev) => ({
+                            ...prev,
+                            [worker.name]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            const parsed = Number.parseInt(
+                              thresholdDrafts[worker.name] ?? String(worker.threshold_days ?? 10),
+                              10,
+                            );
+                            handleThresholdChange(worker, parsed);
+                          }
+                        }}
+                        className="w-16 font-mono-tabular rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-xs font-semibold text-stone-800 dark:text-slate-200 px-2.5 py-1.5 focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none disabled:opacity-60"
+                      />
+                      <span className="text-xs text-stone-500 dark:text-slate-400">days</span>
+                      {thresholdDrafts[worker.name] !== undefined &&
+                        thresholdDrafts[worker.name] !== String(worker.threshold_days ?? 10) && (
+                          <button
+                            type="button"
+                            disabled={isSaving}
+                            onClick={() => {
+                              const parsed = Number.parseInt(thresholdDrafts[worker.name], 10);
+                              handleThresholdChange(worker, parsed);
+                            }}
+                            className="btn-cobalt px-2.5 py-1.5 rounded-xl text-xs font-semibold disabled:opacity-60"
+                          >
+                            Apply
+                          </button>
+                        )}
                     </div>
+                  ) : (
+                    worker.threshold_options &&
+                    worker.threshold_options.length > 0 && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs text-stone-500 dark:text-slate-400">
+                          {worker.threshold_label || 'Threshold'}:
+                        </span>
+                        <select
+                          value={worker.threshold_days ?? worker.threshold_options[0].value}
+                          disabled={isSaving}
+                          onChange={(e) => handleThresholdChange(worker, parseInt(e.target.value, 10))}
+                          className="rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-xs font-semibold text-stone-800 dark:text-slate-200 px-2.5 py-1.5 focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none disabled:opacity-60"
+                        >
+                          {worker.threshold_options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )
                   )}
 
                   <div className="flex items-center gap-1.5">

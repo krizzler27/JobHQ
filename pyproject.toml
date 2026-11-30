@@ -2,7 +2,7 @@
 name = "jobhq"
 version = "1.0.0"
 description = "JobHQ: Local-first personal job tracker & application hub with IMAP sync, background worker daemon, and optional local AI parsing"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn>=0.32.0",

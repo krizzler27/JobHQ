@@ -1,6 +1,6 @@
 ---
 name: jobhq-dev
-description: Orchestrator-driven standard operating procedure for JobHQ features, bug fixes, and refactoring with isolated subagents, anti-spiral circuit breakers, self-healing corrective loops, and knowledge base extraction.
+description: Orchestrator-driven standard operating procedure for JobHQ features, bug fixes, and refactoring with isolated subagents, anti-spiral circuit breakers, self-healing corrective loops, and knowledge base extraction. Use when the user wants to implement a feature, fix a bug, refactor code in JobHQ, or explicitly asks for or mentions "jobhq-dev".
 ---
 
 # JobHQ Development Skill: Orchestrator & Subagent SOP

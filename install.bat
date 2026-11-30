@@ -17,7 +17,7 @@ if %errorlevel% neq 0 (
 echo [2/3] Installing Python dependencies (FastAPI, Uvicorn, SQLAlchemy, llama-cpp-python CPU wheel)...
 uv sync
 if %errorlevel% neq 0 (
-  echo Failed to install Python dependencies with uv. Make sure Python 3.10+ is installed.
+  echo Failed to install Python dependencies with uv. Make sure Python 3.11+ is installed.
   pause
   exit /b 1
 )

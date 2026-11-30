@@ -214,22 +214,28 @@ class WorkerSubsystemTests(unittest.TestCase):
         db = DatabaseManager(":memory:")
         db.init_schema()
 
-        # Create stale application and fresh application
+        # Create stale application and fresh application using relative dates
+        from datetime import datetime, timedelta, timezone
+
+        now = datetime.now(timezone.utc)
+        stale_date = (now - timedelta(days=20)).strftime("%Y-%m-%d")
+        fresh_date = (now - timedelta(days=2)).strftime("%Y-%m-%d")
+
         with db.session_scope() as session:
             repo = ApplicationRepository(session)
             app_stale = repo.create({
                 "company": "Ghost Inc",
                 "role_title": "Python Dev",
                 "status": "applied",
-                "applied_date": "2026-10-01",
-                "last_update_date": "2026-10-01",
+                "applied_date": stale_date,
+                "last_update_date": stale_date,
             })
             app_fresh = repo.create({
                 "company": "Active Inc",
                 "role_title": "Fullstack Dev",
                 "status": "applied",
-                "applied_date": "2026-11-15",
-                "last_update_date": "2026-11-15",
+                "applied_date": fresh_date,
+                "last_update_date": fresh_date,
             })
             stale_id = app_stale.id
             fresh_id = app_fresh.id
@@ -253,6 +259,48 @@ class WorkerSubsystemTests(unittest.TestCase):
 
             self.assertIsNotNone(updated_fresh)
             self.assertEqual(updated_fresh.status, "applied")
+
+    def test_dynamic_auto_ghost_threshold(self) -> None:
+        db = DatabaseManager(":memory:")
+        db.init_schema()
+
+        from datetime import datetime, timedelta, timezone
+        from backend.services.job_hq_lifecycle import JobHQLifecycleService
+
+        now = datetime.now(timezone.utc)
+        seven_days_ago = (now - timedelta(days=7)).strftime("%Y-%m-%d")
+        two_days_ago = (now - timedelta(days=2)).strftime("%Y-%m-%d")
+
+        with db.session_scope() as session:
+            ws_repo = WorkerStateRepository(session)
+            ws_repo.update_config("auto_ghost", threshold_days=5)
+            self.assertEqual(ws_repo.get_threshold_days("auto_ghost"), 5)
+
+            repo = ApplicationRepository(session)
+            mid_app = repo.create({
+                "company": "Dynamic Ghost Co",
+                "role_title": "Engineer",
+                "status": "applied",
+                "applied_date": seven_days_ago,
+                "last_update_date": seven_days_ago,
+            })
+            fresh_app = repo.create({
+                "company": "Fresh Co",
+                "role_title": "Engineer",
+                "status": "applied",
+                "applied_date": two_days_ago,
+                "last_update_date": two_days_ago,
+            })
+            mid_id = mid_app.id
+            fresh_id = fresh_app.id
+
+        moved = JobHQLifecycleService(db).ghost_stale_applications()
+        self.assertEqual(moved, 1)
+
+        with db.session_scope() as session:
+            repo = ApplicationRepository(session)
+            self.assertEqual(repo.get(mid_id).status, "ghosted")
+            self.assertEqual(repo.get(fresh_id).status, "applied")
 
     def test_worker_state_repository_interval_checks(self) -> None:
         db = DatabaseManager(":memory:")

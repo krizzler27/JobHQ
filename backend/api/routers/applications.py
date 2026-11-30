@@ -12,6 +12,7 @@ from backend.api.schemas.applications import (
     DuplicateCheckPayload,
 )
 from backend.repositories.applications import ApplicationRepository
+from backend.repositories.profile import ProfileRepository
 
 router = APIRouter()
 
@@ -21,7 +22,8 @@ def list_applications(
     status: str = "", search: str = "", db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     app_repo = ApplicationRepository(db)
-    app_repo.auto_ghost_stale(days_threshold=10)
+    threshold = ProfileRepository(db).get_ghost_threshold_days()
+    app_repo.auto_ghost_stale(days_threshold=threshold)
     apps = app_repo.list_filtered(status=status, search=search)
     return {"applications": [a.to_dict() for a in apps]}
 

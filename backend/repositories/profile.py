@@ -60,6 +60,8 @@ class ProfileRepository:
             profile.auto_sync_cron = cron_val
         if "auto_sync_days" in payload and payload["auto_sync_days"] is not None:
             profile.auto_sync_days = max(1, min(int(payload["auto_sync_days"]), 180))
+        if "ghost_threshold_days" in payload and payload["ghost_threshold_days"] is not None:
+            profile.ghost_threshold_days = max(1, min(int(payload["ghost_threshold_days"]), 365))
         if "onboarding_completed" in payload:
             profile.onboarding_completed = 1 if payload["onboarding_completed"] else 0
         if payload.get("llm_backend") in VALID_LLM_BACKENDS:
@@ -83,3 +85,7 @@ class ProfileRepository:
         profile = self.get_or_create()
         profile.last_sync_at = now_iso()
         self.session.flush()
+
+    def get_ghost_threshold_days(self) -> int:
+        profile = self.get_or_create()
+        return max(1, min(int(profile.ghost_threshold_days or 10), 365))

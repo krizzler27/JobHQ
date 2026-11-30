@@ -92,6 +92,7 @@ All development across the full stack must strictly follow these engineering pri
 When working on this codebase, all AI agents must adhere to the following workflow guidelines:
 
 ### A. Git & Permissions Guardrails
+- **JobHQ Development Skill Requirement**: For any feature implementation, bug fix, or refactoring in this project, you MUST first read and follow the SOP in `.agents/skills/jobhq-dev/SKILL.md`.
 - **File Operations Tooling**: Use native file editing/writing tools for creating or modifying files. Never use bash or powershell commands to create, move, or delete files to avoid file creation, deletion, sandbox, and access issues.
 - **Fail-Fast & Prompt on Tool / Access Failures**: If a tool call fails repeatedly (2 consecutive failures) or encounters permission/access errors (e.g. `Access is denied`, `EPERM`, sandbox blocks), **DO NOT enter an automatic retry loop** or escalate to sandbox bypass/workaround commands. Immediately stop, explain the failure clearly to the user, and prompt for guidance/permission (allow, adjust, or abort).
 - **NEVER commit or push without explicit user approval**: Always show what was changed, state modified/created files, and wait for confirmation before staging or committing.

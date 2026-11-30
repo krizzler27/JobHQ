@@ -12,7 +12,7 @@ export const FUNNEL_STAGE_BARS: {
   { key: 'interviewing', label: 'Interviewing', barClass: 'bg-[#234aff]', textClass: 'text-[#234aff]', dotClass: 'bg-[#234aff]' },
   { key: 'offer', label: 'Offer', barClass: 'bg-[#107e3e]', textClass: 'text-[#107e3e]', dotClass: 'bg-[#107e3e]' },
   { key: 'rejected', label: 'Rejected', barClass: 'bg-[#be123c]', textClass: 'text-[#be123c]', dotClass: 'bg-[#be123c]' },
-  { key: 'ghosted', label: 'Ghosted (10d+)', barClass: 'bg-[#78716c]', textClass: 'text-[#78716c]', dotClass: 'bg-[#78716c]' },
+  { key: 'ghosted', label: 'Ghosted', barClass: 'bg-[#78716c]', textClass: 'text-[#78716c]', dotClass: 'bg-[#78716c]' },
 ];
 
 interface ApplicationsByStageCardProps {

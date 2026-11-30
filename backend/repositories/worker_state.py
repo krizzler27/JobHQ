@@ -133,3 +133,11 @@ class WorkerStateRepository(BaseRepository[WorkerState]):
 
     def list_all(self) -> list[WorkerState]:
         return list(self.session.scalars(select(WorkerState).order_by(WorkerState.name.asc())))
+
+    def get_threshold_days(self, name: str, default: int = 10) -> int:
+        val = self.session.scalar(
+            select(WorkerState.threshold_days).where(WorkerState.name == name)
+        )
+        if val is not None:
+            return max(1, int(val))
+        return max(1, int(default))

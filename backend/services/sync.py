@@ -197,8 +197,10 @@ class ImapSyncService:
                 )
 
             with self.db_manager.session_scope() as session:
-                ApplicationRepository(session).auto_ghost_stale(days_threshold=10)
-                ProfileRepository(session).touch_last_sync()
+                profile_repo = ProfileRepository(session)
+                threshold = profile_repo.get_ghost_threshold_days()
+                ApplicationRepository(session).auto_ghost_stale(days_threshold=threshold)
+                profile_repo.touch_last_sync()
 
             elapsed = time.monotonic() - t0
             logger.info(

@@ -30,6 +30,7 @@ interface ApplicationsTableViewProps {
   onBulkMoveStage: (ids: number[], status: ApplicationStatus) => Promise<void>;
   onBulkDelete: (ids: number[]) => Promise<void>;
   onSelectApplication: (app: Application) => void;
+  ghostThresholdDays?: number;
 }
 
 const STAGE_ORDER: Record<ApplicationStatus, number> = {
@@ -71,6 +72,7 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
   onBulkMoveStage,
   onBulkDelete,
   onSelectApplication,
+  ghostThresholdDays = 10,
 }) => {
   const [sortField, setSortField] = useState<AppSortField>('last_update_date');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
@@ -504,7 +506,7 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
                     </tr>
                   )}
                   {bucket.items.map((app) => {
-                    const stale = isStaleApplication(app);
+                    const stale = isStaleApplication(app, ghostThresholdDays);
                     const daysOld = getDaysSinceUpdate(app);
                     const checked = selectedIds.includes(app.id);
                     return (

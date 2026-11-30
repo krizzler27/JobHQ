@@ -835,9 +835,13 @@ export default function App() {
   };
 
   const applications = dashboard?.applications || [];
+  const ghostThresholdDays = Math.max(
+    1,
+    profile?.ghost_threshold_days ?? dashboard?.ghost_threshold_days ?? 10,
+  );
   const staleAppCount = useMemo(
-    () => applications.filter((app) => isStaleApplication(app)).length,
-    [applications],
+    () => applications.filter((app) => isStaleApplication(app, ghostThresholdDays)).length,
+    [applications, ghostThresholdDays],
   );
 
   const filteredApps = useMemo(() => {
@@ -846,7 +850,7 @@ export default function App() {
       if (appViewMode === 'table' && appStatusFilter !== 'all' && app.status !== appStatusFilter) {
         return false;
       }
-      if (appStaleOnly && !isStaleApplication(app)) {
+      if (appStaleOnly && !isStaleApplication(app, ghostThresholdDays)) {
         return false;
       }
       if (q) {
@@ -855,7 +859,7 @@ export default function App() {
       }
       return true;
     });
-  }, [applications, appViewMode, appStatusFilter, appStaleOnly, appSearch]);
+  }, [applications, appViewMode, appStatusFilter, appStaleOnly, appSearch, ghostThresholdDays]);
 
   const handleExportAppsCsv = () => {
     const stamp = new Date().toISOString().slice(0, 10);
@@ -1128,14 +1132,14 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAppStaleOnly((v) => !v)}
-                    title="Show applications unchanged for 10+ days (auto-moved to Ghosted)"
+                    title={`Show applications unchanged for ${ghostThresholdDays}+ days (auto-moved to Ghosted)`}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg border whitespace-nowrap transition-colors shadow-2xs ${
                       appStaleOnly
                         ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
                         : 'bg-white dark:bg-[#131926] border-[#e5e3dc] dark:border-slate-700 text-[#58554d] dark:text-slate-300 hover:bg-[#f6f5f2] dark:hover:bg-slate-800'
                     }`}
                   >
-                    Follow-up 10d+ ({staleAppCount})
+                    Follow-up {ghostThresholdDays}d+ ({staleAppCount})
                   </button>
                 </div>
 
@@ -1215,6 +1219,7 @@ export default function App() {
                   applications={filteredApps}
                   onMoveStage={handleMoveStage}
                   onSelectApplication={setSelectedApp}
+                  ghostThresholdDays={ghostThresholdDays}
                 />
               ) : (
                 <ApplicationsTableView
@@ -1224,6 +1229,7 @@ export default function App() {
                   onBulkMoveStage={handleBulkMoveApps}
                   onBulkDelete={handleBulkDeleteApps}
                   onSelectApplication={setSelectedApp}
+                  ghostThresholdDays={ghostThresholdDays}
                 />
               )}
             </div>

@@ -76,6 +76,7 @@ export interface ProfileSettings {
   auto_sync_enabled: boolean;
   auto_sync_cron: string;
   auto_sync_days: number;
+  ghost_threshold_days: number;
   next_auto_sync_at: string;
   onboarding_completed: boolean;
   llm_backend: LlmBackend;
@@ -170,6 +171,7 @@ export interface DashboardSummary {
   onboarding_completed: boolean;
   llm_backend: LlmBackend;
   imap: ImapStatus;
+  ghost_threshold_days?: number;
 }
 
 export interface SyncResult {

@@ -9,6 +9,7 @@ interface KanbanBoardProps {
   onMoveStage: (appId: number, status: ApplicationStatus) => Promise<void>;
   onSelectApplication: (app: Application) => void;
   compact?: boolean;
+  ghostThresholdDays?: number;
 }
 
 const STAGE_BAR_COLORS: Record<ApplicationStatus, string> = {
@@ -32,6 +33,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   onMoveStage,
   onSelectApplication,
   compact = false,
+  ghostThresholdDays = 10,
 }) => {
   const [draggedId, setDraggedId] = useState<number | null>(null);
   const [dragOverStage, setDragOverStage] = useState<ApplicationStatus | null>(null);
@@ -133,7 +135,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       {app.last_update_date && (
                         <span className="font-mono-tabular">{app.last_update_date}</span>
                       )}
-                      {isStaleApplication(app) && (
+                      {isStaleApplication(app, ghostThresholdDays) && (
                         <span className="font-mono-tabular font-medium text-amber-600 dark:text-amber-400">
                           · {getDaysSinceUpdate(app)}d stale
                         </span>

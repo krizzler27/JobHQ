@@ -99,6 +99,7 @@ class ProfileSettings(Base, SerializerMixin):
     auto_sync_enabled: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     auto_sync_cron: Mapped[str] = mapped_column(String(80), nullable=False, default="0 */4 * * *")
     auto_sync_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    ghost_threshold_days: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
     onboarding_completed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     llm_backend: Mapped[str] = mapped_column(String(40), nullable=False, default="rules")
     llm_endpoint: Mapped[str] = mapped_column(
@@ -145,6 +146,7 @@ class ProfileSettings(Base, SerializerMixin):
         data["auto_sync_enabled"] = enabled
         data["auto_sync_cron"] = cron_expr
         data["auto_sync_days"] = max(1, min(int(data.get("auto_sync_days") or 7), 180))
+        data["ghost_threshold_days"] = max(1, min(int(data.get("ghost_threshold_days") or 10), 365))
         next_dt = next_cron_run(cron_expr) if enabled else None
         data["next_auto_sync_at"] = next_dt.isoformat() if next_dt else ""
 

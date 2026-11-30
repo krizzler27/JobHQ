@@ -11,6 +11,7 @@ from backend.core.normalizers import parse_iso_date
 from backend.repositories.alerts import JobAlertRepository
 from backend.repositories.applications import ApplicationRepository
 from backend.repositories.interviews import InterviewRepository
+from backend.repositories.profile import ProfileRepository
 
 
 class StatsQueryService:
@@ -23,11 +24,12 @@ class StatsQueryService:
         self.alerts = JobAlertRepository(session)
 
     def build_stats(self, days: int | None = None) -> dict[str, Any]:
-        self.apps.auto_ghost_stale(days_threshold=10)
+        threshold = ProfileRepository(self.session).get_ghost_threshold_days()
+        self.apps.auto_ghost_stale(days_threshold=threshold)
         now = datetime.now(timezone.utc)
         cutoff_dt = (now - timedelta(days=days)) if days and days > 0 else None
         cutoff_str = cutoff_dt.strftime("%Y-%m-%d") if cutoff_dt else ""
-        cutoff_10d = (now - timedelta(days=10)).strftime("%Y-%m-%d")
+        cutoff_10d = (now - timedelta(days=threshold)).strftime("%Y-%m-%d")
 
         all_apps = self.apps.list_filtered()
         all_ivs = self.interviews.list_filtered()

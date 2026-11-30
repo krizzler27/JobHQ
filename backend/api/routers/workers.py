@@ -233,8 +233,9 @@ def trigger_worker_now(
             count = lifecycle.cleanup_stale_alerts(days_threshold=5)
             details = f"Pruned {count} stale alert(s)."
         elif name == "auto_ghost":
-            count = lifecycle.ghost_stale_applications(days_threshold=10)
-            details = f"Auto-ghosted {count} application(s)."
+            threshold = repo.get_threshold_days("auto_ghost", default=10)
+            count = lifecycle.ghost_stale_applications(days_threshold=threshold)
+            details = f"Auto-ghosted {count} application(s) (threshold={threshold}d)."
         elif name == "interview_lifecycle":
             count = lifecycle.complete_past_interviews()
             details = f"Marked {count} interview(s) completed."

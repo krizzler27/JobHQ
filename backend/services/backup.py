@@ -248,6 +248,7 @@ class BackupRestoreService:
                 "auto_sync_enabled",
                 "auto_sync_cron",
                 "auto_sync_days",
+                "ghost_threshold_days",
                 "llm_backend",
             )
             profile_payload = {k: profile_in[k] for k in allowed_keys if k in profile_in}

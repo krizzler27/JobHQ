@@ -296,6 +296,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   const [autoSyncEnabled, setAutoSyncEnabled] = useState(false);
   const [autoSyncCron, setAutoSyncCron] = useState('0 */4 * * *');
   const [autoSyncDays, setAutoSyncDays] = useState(7);
+  const [ghostThresholdDays, setGhostThresholdDays] = useState('10');
   const [llmBackend, setLlmBackend] = useState<LlmBackend>('rules');
   const [llmModelPath, setLlmModelPath] = useState('');
   const [saving, setSaving] = useState(false);
@@ -339,6 +340,9 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   const handleRunWorker = async (name: string) => {
     await api.runWorkerNow(name);
     await loadWorkers();
+    if (name === 'auto_ghost') {
+      await onDataRestored();
+    }
   };
 
   const skipFormSyncRef = useRef(false);
@@ -361,12 +365,20 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
     setAutoSyncEnabled(Boolean(profile.auto_sync_enabled));
     setAutoSyncCron(profile.auto_sync_cron || '0 */4 * * *');
     setAutoSyncDays(profile.auto_sync_days || 7);
+    setGhostThresholdDays(String(profile.ghost_threshold_days || 10));
     setLlmBackend(profile.llm_backend || 'rules');
     setLlmModelPath(profile.llm_model_path || '');
   }, [profile]);
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    const parsedGhostDays = Number.parseInt(ghostThresholdDays.trim(), 10);
+    if (!Number.isInteger(parsedGhostDays) || parsedGhostDays < 1 || parsedGhostDays > 365) {
+      const msg = 'Ghost / Stale Threshold must be a whole number between 1 and 365 days.';
+      setSaveError(msg);
+      toast.error('Invalid threshold', msg);
+      return;
+    }
     setSaving(true);
     setSavedNotice('');
     setSaveError('');
@@ -382,6 +394,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
         auto_sync_enabled: autoSyncEnabled,
         auto_sync_cron: autoSyncCron.trim(),
         auto_sync_days: autoSyncDays,
+        ghost_threshold_days: parsedGhostDays,
         llm_backend: llmBackend,
         llm_model_path: llmModelPath.trim(),
       });
@@ -612,6 +625,26 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
                   placeholder="Remote, Hybrid, New York, San Francisco"
                   className="w-full rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
+                  Ghost / Stale Threshold (days)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    step={1}
+                    value={ghostThresholdDays}
+                    onChange={(e) => setGhostThresholdDays(e.target.value)}
+                    className="w-28 font-mono-tabular rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
+                  />
+                  <span className="text-xs text-stone-500 dark:text-slate-400">
+                    days without reply before marking stale / ghosted
+                  </span>
+                </div>
               </div>
             </div>
 

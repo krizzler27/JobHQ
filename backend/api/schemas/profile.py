@@ -14,6 +14,7 @@ class ProfilePayload(BaseModel):
     auto_sync_enabled: bool | None = None
     auto_sync_cron: str | None = None
     auto_sync_days: int | None = None
+    ghost_threshold_days: int | None = None
     onboarding_completed: bool | None = None
     llm_backend: str | None = None
     llm_model_path: str | None = None

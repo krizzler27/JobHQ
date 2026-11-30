@@ -11,6 +11,7 @@ from backend.repositories.alerts import JobAlertRepository
 from backend.repositories.applications import ApplicationRepository
 from backend.repositories.interviews import InterviewRepository
 from backend.repositories.processed_emails import ProcessedEmailRepository
+from backend.repositories.worker_state import WorkerStateRepository
 from backend.services.backup import BackupRestoreService
 
 
@@ -60,11 +61,16 @@ class JobHQLifecycleService:
 
             return repo.bulk_update_status(to_complete, "completed")
 
-    def ghost_stale_applications(self, days_threshold: int = 10) -> int:
-        """Evaluates applied applications and transitions those inactive for 10+ days to ghosted."""
+    def ghost_stale_applications(self, days_threshold: int | None = None) -> int:
+        """Evaluates applied applications and transitions those inactive for threshold days to ghosted."""
         with self.db.session_scope() as session:
+            threshold = (
+                max(1, days_threshold)
+                if days_threshold is not None
+                else WorkerStateRepository(session).get_threshold_days("auto_ghost", default=10)
+            )
             repo = ApplicationRepository(session)
-            return repo.auto_ghost_stale(days_threshold=days_threshold)
+            return repo.auto_ghost_stale(days_threshold=threshold)
 
     def cleanup_stale_alerts(self, days_threshold: int = 5, now_dt: Optional[datetime] = None) -> int:
         """Deletes unreviewed and dismissed job alerts older than days_threshold (default 5 days).
