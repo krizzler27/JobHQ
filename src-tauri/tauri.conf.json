@@ -34,6 +34,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "resources": {
       "../dist_backend/jobhq-backend": "jobhq-backend"
     },
@@ -44,5 +45,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcyNjE3QjI5MUE0MzAzQkUKUldTK0EwTWFLWHRoY2xIbEpVRmpiTmFGTTNaNERyTzl1aWRDMC90azQvTWVzSGVsbmRySlQxbWwK",
+      "endpoints": [
+        "https://github.com/krizzler27/JobHQ/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

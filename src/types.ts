@@ -372,3 +372,22 @@ export interface WorkerConfig {
   updated_at: string | null;
 }
 
+export interface ReleaseAnnouncement {
+  id: string;
+  title: string;
+  message: string;
+  severity?: 'info' | 'warning' | 'critical' | string;
+  link?: string | null;
+  min_version?: string | null;
+  max_version?: string | null;
+}
+
+export interface UpdatesStatusResponse {
+  current_version?: string;
+  latest_version?: string | null;
+  update_available: boolean;
+  release_notes?: string | null;
+  download_url?: string | null;
+  announcements: ReleaseAnnouncement[];
+}
+

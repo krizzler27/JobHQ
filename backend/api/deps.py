@@ -7,6 +7,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from backend.core.database import DatabaseManager
+from backend.services.release_notifications import ReleaseNotificationService
 from backend.services.sync import ImapSyncService, SyncJobManager
 
 
@@ -15,6 +16,7 @@ class AppContext:
     db: DatabaseManager
     sync_service: ImapSyncService
     sync_job_manager: SyncJobManager
+    release_service: ReleaseNotificationService
 
     @property
     def sync_jobs(self) -> SyncJobManager:
@@ -26,10 +28,12 @@ def create_app_context(db_path: str | None = None) -> AppContext:
     db = DatabaseManager(db_path=db_path)
     sync_service = ImapSyncService(db)
     sync_job_manager = SyncJobManager(sync_service)
+    release_service = ReleaseNotificationService(db)
     return AppContext(
         db=db,
         sync_service=sync_service,
         sync_job_manager=sync_job_manager,
+        release_service=release_service,
     )
 
 

@@ -20,6 +20,7 @@ import type {
   ProfileSettings,
   StatsSummary,
   SyncJobStatus,
+  UpdatesStatusResponse,
   WorkerConfig,
 } from './types';
 
@@ -381,6 +382,14 @@ export const api = {
   runWorkerNow: (name: string) =>
     request<{ name: string; status: string; duration_seconds: number; message: string }>(
       `/api/workers/${encodeURIComponent(name)}/run`,
+      { method: 'POST' }
+    ),
+
+  getUpdates: () => request<UpdatesStatusResponse>('/api/updates'),
+
+  dismissAnnouncement: (id: string) =>
+    request<{ ok?: boolean; dismissed?: boolean }>(
+      `/api/updates/announcements/${encodeURIComponent(id)}/dismiss`,
       { method: 'POST' }
     ),
 };

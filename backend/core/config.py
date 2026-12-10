@@ -67,6 +67,14 @@ class JobHQConfig(BaseSettings):
         default="INFO",
         description="Logging level (default INFO).",
     )
+    app_version: str = Field(
+        default="1.0.0",
+        description="Current JobHQ application version.",
+    )
+    update_manifest_url: str = Field(
+        default="https://raw.githubusercontent.com/krizzler27/JobHQ/main/releases/manifest.json",
+        description="Remote release manifest URL for update and broadcast notifications.",
+    )
 
     @property
     def data_dir(self) -> Path:

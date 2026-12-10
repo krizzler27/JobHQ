@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from backend.core.constants import DEFAULT_SCAN_SENDER_KEYWORDS, DEFAULT_SCAN_SUBJECT_KEYWORDS
@@ -209,3 +209,34 @@ class WorkerState(Base, SerializerMixin):
     threshold_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_enabled: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     updated_at: Mapped[str] = mapped_column(String(40), nullable=False, default=now_iso)
+
+
+class Announcement(Base, SerializerMixin):
+    __tablename__ = "announcements"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(32), nullable=False, default="info")
+    link: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc),
+    )
+    dismissed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    dismissed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "message": self.message,
+            "severity": self.severity,
+            "link": self.link,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "first_seen_at": self.first_seen_at.isoformat() if self.first_seen_at else None,
+            "dismissed": bool(self.dismissed),
+            "dismissed_at": self.dismissed_at.isoformat() if self.dismissed_at else None,
+        }

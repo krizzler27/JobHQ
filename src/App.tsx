@@ -40,6 +40,7 @@ import { MoveAlertModal } from './components/MoveAlertModal';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { OverviewView } from './components/OverviewView';
 import { ProfileSettingsView } from './components/ProfileSettingsView';
+import { ReleaseNotificationBanner } from './components/ReleaseNotificationBanner.tsx';
 import { ScanLogView } from './components/ScanLogView';
 import { StatsView } from './components/StatsView';
 import { useToast } from './context/ToastContext';
@@ -944,6 +945,8 @@ export default function App() {
           onSyncInbox={() => handleSyncInbox(false)}
           onOpenImapModal={() => setShowImapModal(true)}
         />
+
+        <ReleaseNotificationBanner />
 
         <main className="flex-1 overflow-y-auto p-6 space-y-6 max-w-[1440px] w-full mx-auto">
           {syncing && syncJob && (() => {

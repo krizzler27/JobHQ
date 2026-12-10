@@ -13,6 +13,7 @@ from backend.api.routers import (
     interviews,
     llm,
     profile,
+    updates,
     workers,
 )
 
@@ -27,6 +28,7 @@ ALL_ROUTERS = (
     llm.router,
     emails.router,
     backup.router,
+    updates.router,
     workers.router,
 )
 

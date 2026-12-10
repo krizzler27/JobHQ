@@ -140,6 +140,19 @@ WORKER_METADATA: dict[str, dict[str, Any]] = {
             {"label": "Every 30 days", "minutes": 43200},
         ],
     },
+    "release_check": {
+        "title": "Release & Announcement Check",
+        "category": "System & Updates",
+        "description": "Periodically checks the JobHQ release manifest for new application versions and maintainer broadcasts.",
+        "default_interval_minutes": 1440,  # 24 hours
+        "unit": "days",
+        "interval_options": [
+            {"label": "Every 12 hours", "minutes": 720},
+            {"label": "Every 1 day", "minutes": 1440},
+            {"label": "Every 3 days", "minutes": 4320},
+            {"label": "Every 7 days", "minutes": 10080},
+        ],
+    },
 }
 
 
@@ -251,6 +264,14 @@ def trigger_worker_now(
             else:
                 ctx.sync_jobs.start_sync(days=1, force_rescan=False)
                 details = "Triggered email inbox sync."
+        elif name == "release_check":
+            status = ctx.release_service.check_for_updates()
+            if status.get("last_error"):
+                details = f"Release check completed with error: {status['last_error']}"
+            elif status.get("update_available"):
+                details = f"Update available: v{status.get('latest_version')}"
+            else:
+                details = f"Up to date (v{status.get('current_version')})."
 
         duration = round(time.perf_counter() - start_time, 2)
         state = repo.record_success(name, duration)
