@@ -113,3 +113,10 @@
   background-color: #1938d8;
   box-shadow: 0 4px 12px rgba(35, 74, 255, 0.3);
 }
+
+body.kanban-dragging,
+body.kanban-dragging * {
+  cursor: move !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}

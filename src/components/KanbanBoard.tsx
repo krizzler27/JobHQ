@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { APPLICATION_STAGES } from '../api';
 import type { Application, ApplicationStatus } from '../types';
@@ -28,6 +28,22 @@ const STAGE_DOT_COLORS: Record<ApplicationStatus, string> = {
   ghosted: 'bg-[#78716c]',
 };
 
+interface DragPreviewMeta {
+  app: Application;
+  width: number;
+  initialX: number;
+  initialY: number;
+}
+
+interface PendingDrag {
+  app: Application;
+  startX: number;
+  startY: number;
+  offsetX: number;
+  offsetY: number;
+  width: number;
+}
+
 export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   applications,
   onMoveStage,
@@ -35,23 +51,111 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   compact = false,
   ghostThresholdDays = 10,
 }) => {
-  const [draggedId, setDraggedId] = useState<number | null>(null);
+  const [dragPreview, setDragPreview] = useState<DragPreviewMeta | null>(null);
   const [dragOverStage, setDragOverStage] = useState<ApplicationStatus | null>(null);
   const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({});
+  const pendingDragRef = useRef<PendingDrag | null>(null);
+  const activeAppRef = useRef<Application | null>(null);
+  const dragOverStageRef = useRef<ApplicationStatus | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
+  const justDraggedRef = useRef(false);
 
-  const handleDrop = async (e: React.DragEvent, targetStage: ApplicationStatus) => {
-    e.preventDefault();
-    setDragOverStage(null);
-    const rawId = e.dataTransfer.getData('text/plain');
-    const appId = Number(rawId || draggedId);
-    setDraggedId(null);
-    if (!appId) return;
-    const current = applications.find((a) => a.id === appId);
-    if (!current || current.status === targetStage) return;
-    await onMoveStage(appId, targetStage);
+  useEffect(() => {
+    const findStageAtPoint = (clientX: number, clientY: number): ApplicationStatus | null => {
+      const el = document.elementFromPoint(clientX, clientY);
+      const col = el?.closest('[data-kanban-stage]') as HTMLElement | null;
+      return (col?.dataset.kanbanStage as ApplicationStatus | undefined) ?? null;
+    };
+
+    const cleanupDrag = () => {
+      pendingDragRef.current = null;
+      activeAppRef.current = null;
+      dragOverStageRef.current = null;
+      setDragPreview(null);
+      setDragOverStage(null);
+      document.body.classList.remove('kanban-dragging');
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const pending = pendingDragRef.current;
+      if (!pending) return;
+
+      const x = e.clientX - pending.offsetX;
+      const y = e.clientY - pending.offsetY;
+
+      if (!activeAppRef.current) {
+        const dx = e.clientX - pending.startX;
+        const dy = e.clientY - pending.startY;
+        if (Math.hypot(dx, dy) < 5) return;
+        activeAppRef.current = pending.app;
+        document.body.classList.add('kanban-dragging');
+        setDragPreview({
+          app: pending.app,
+          width: pending.width,
+          initialX: x,
+          initialY: y,
+        });
+      } else if (previewRef.current) {
+        previewRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      }
+
+      const stage = findStageAtPoint(e.clientX, e.clientY);
+      if (dragOverStageRef.current !== stage) {
+        dragOverStageRef.current = stage;
+        setDragOverStage(stage);
+      }
+    };
+
+    const handlePointerUp = async (e: PointerEvent) => {
+      const activeApp = activeAppRef.current;
+      if (!activeApp) {
+        pendingDragRef.current = null;
+        return;
+      }
+
+      const targetStage = findStageAtPoint(e.clientX, e.clientY);
+      justDraggedRef.current = true;
+      setTimeout(() => {
+        justDraggedRef.current = false;
+      }, 0);
+
+      cleanupDrag();
+      if (targetStage && targetStage !== activeApp.status) {
+        await onMoveStage(activeApp.id, targetStage);
+      }
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', cleanupDrag);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', cleanupDrag);
+      document.body.classList.remove('kanban-dragging');
+    };
+  }, [onMoveStage]);
+
+  const handleCardPointerDown = (e: React.PointerEvent<HTMLDivElement>, app: Application) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('select, a, button, input, label')) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    pendingDragRef.current = {
+      app,
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      width: rect.width,
+    };
   };
 
+  const draggedId = dragPreview?.app.id ?? null;
+
   return (
+    <>
     <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
       {APPLICATION_STAGES.map((stage) => {
         const items = applications.filter((a) => a.status === stage.key);
@@ -68,14 +172,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         return (
           <div
             key={stage.key}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (dragOverStage !== stage.key) setDragOverStage(stage.key);
-            }}
-            onDragLeave={() => {
-              if (dragOverStage === stage.key) setDragOverStage(null);
-            }}
-            onDrop={(e) => handleDrop(e, stage.key)}
+            data-kanban-stage={stage.key}
             className={`flex flex-col rounded-2xl border transition-all min-h-[300px] ${
               isOver
                 ? 'border-dashed border-2 border-[#234aff] bg-[#234aff]/5'
@@ -105,16 +202,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 visibleItems.map((app) => (
                   <div
                     key={app.id}
-                    draggable
-                    onDragStart={(e) => {
-                      setDraggedId(app.id);
-                      e.dataTransfer.setData('text/plain', String(app.id));
+                    onPointerDown={(e) => handleCardPointerDown(e, app)}
+                    onClick={() => {
+                      if (justDraggedRef.current) return;
+                      onSelectApplication(app);
                     }}
-                    onDragEnd={() => {
-                      setDraggedId(null);
-                      setDragOverStage(null);
-                    }}
-                    onClick={() => onSelectApplication(app)}
                     className={`group cursor-pointer rounded-xl border border-[#e5e3dc] dark:border-slate-800 border-l-[3.5px] ${
                       STAGE_BAR_COLORS[app.status]
                     } bg-white dark:bg-[#151c2a] p-3 shadow-2xs hover:shadow-xs hover:border-[#234aff]/40 transition-all ${
@@ -214,5 +306,32 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         );
       })}
     </div>
+
+    {dragPreview && (
+      <div
+        ref={previewRef}
+        style={{
+          position: 'fixed',
+          left: 0,
+          top: 0,
+          transform: `translate3d(${dragPreview.initialX}px, ${dragPreview.initialY}px, 0)`,
+          width: dragPreview.width,
+          pointerEvents: 'none',
+          zIndex: 50,
+          willChange: 'transform',
+        }}
+        className={`rounded-xl border border-[#234aff]/50 border-l-[3.5px] ${
+          STAGE_BAR_COLORS[dragPreview.app.status]
+        } bg-white dark:bg-[#151c2a] p-3 shadow-xl opacity-95`}
+      >
+        <div className="text-[13px] font-bold text-[#12141d] dark:text-slate-100 leading-snug line-clamp-2">
+          {dragPreview.app.role_title}
+        </div>
+        <div className="mt-1 text-xs font-medium text-[#58554d] dark:text-slate-300 truncate">
+          {dragPreview.app.company}
+        </div>
+      </div>
+    )}
+    </>
   );
 };

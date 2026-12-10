@@ -24,7 +24,8 @@
         "decorations": false,
         "visible": false,
         "devtools": true,
-        "backgroundColor": "#f6f5f2"
+        "backgroundColor": "#f6f5f2",
+        "dragDropEnabled": false
       }
     ],
     "security": {
