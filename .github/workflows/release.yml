@@ -54,7 +54,7 @@ jobs:
           uv sync --locked
 
       - name: Build Python backend sidecar
-        run: uv run pyinstaller jobhq_backend.spec --noconfirm --distpath dist_backend
+        run: uv run --with pyinstaller pyinstaller jobhq_backend.spec --noconfirm --distpath dist_backend
 
       - name: Build and upload Tauri release
         uses: tauri-apps/tauri-action@v0
