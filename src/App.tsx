@@ -188,6 +188,7 @@ export default function App() {
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
   const [showAddApp, setShowAddApp] = useState(false);
   const [showAddInterview, setShowAddInterview] = useState(false);
+  const [editingInterview, setEditingInterview] = useState<Interview | null>(null);
   const [showImapModal, setShowImapModal] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [moveAlertState, setMoveAlertState] = useState<{
@@ -543,16 +544,25 @@ export default function App() {
   const handleCreateInterview = async (payload: Partial<Interview>) => {
     await api.createInterview(payload);
     await loadAllData();
+    toast.success('Interview scheduled');
+  };
+
+  const handleUpdateInterview = async (id: number, payload: Partial<Interview>) => {
+    await api.updateInterview(id, payload);
+    await loadAllData();
+    toast.success('Interview updated');
   };
 
   const handleUpdateInterviewStatus = async (id: number, status: InterviewStatus) => {
     await api.updateInterview(id, { status });
     await loadAllData();
+    toast.success(`Interview marked ${status}`);
   };
 
   const handleDeleteInterview = async (id: number) => {
     await api.deleteInterview(id);
     await loadAllData();
+    toast.success('Interview deleted');
   };
 
   const handleBulkDeleteInterviews = async (ids: number[]) => {
@@ -1254,6 +1264,10 @@ export default function App() {
             <InterviewsView
               interviews={interviews}
               onAddInterview={() => setShowAddInterview(true)}
+              onEditInterview={(iv) => {
+                setEditingInterview(iv);
+                setShowAddInterview(true);
+              }}
               onUpdateStatus={handleUpdateInterviewStatus}
               onDelete={handleDeleteInterview}
               onBulkDelete={handleBulkDeleteInterviews}
@@ -1335,8 +1349,13 @@ export default function App() {
 
       <AddInterviewModal
         open={showAddInterview}
-        onClose={() => setShowAddInterview(false)}
+        onClose={() => {
+          setShowAddInterview(false);
+          setEditingInterview(null);
+        }}
         onCreate={handleCreateInterview}
+        initialInterview={editingInterview}
+        onUpdate={handleUpdateInterview}
       />
 
       <MoveAlertModal

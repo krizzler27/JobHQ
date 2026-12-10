@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Pencil,
   Plus,
   ShieldBan,
   Trash2,
@@ -16,6 +17,7 @@ import { downloadCsv } from '../utils/appHelpers';
 interface InterviewsViewProps {
   interviews: Interview[];
   onAddInterview: () => void;
+  onEditInterview: (iv: Interview) => void;
   onUpdateStatus: (id: number, status: InterviewStatus) => Promise<void>;
   onDelete: (id: number) => Promise<void>;
   onBulkDelete: (ids: number[]) => Promise<void>;
@@ -44,6 +46,7 @@ const STATUS_STYLE: Record<InterviewStatus, { label: string; color: string; badg
 export const InterviewsView: React.FC<InterviewsViewProps> = ({
   interviews,
   onAddInterview,
+  onEditInterview,
   onUpdateStatus,
   onDelete,
   onBulkDelete,
@@ -353,6 +356,14 @@ export const InterviewsView: React.FC<InterviewsViewProps> = ({
 
                         {iv.status === 'upcoming' && (
                           <>
+                            <button
+                              type="button"
+                              onClick={() => onEditInterview(iv)}
+                              className="p-1.5 text-stone-400 hover:text-[#234aff] dark:hover:text-blue-400 rounded-lg hover:bg-[#eeece6]/40 dark:hover:bg-slate-800 transition-colors"
+                              title="Edit interview"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => onUpdateStatus(iv.id, 'completed')}

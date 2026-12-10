@@ -24,7 +24,8 @@
         "decorations": false,
         "visible": false,
         "devtools": true,
-        "backgroundColor": "#f6f5f2"
+        "backgroundColor": "#f6f5f2",
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -44,7 +45,12 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico"
+      }
+    }
   },
   "plugins": {
     "updater": {
