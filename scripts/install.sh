@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
+# Purpose: Local macOS/Linux one-click dev setup (installs uv, Python deps, DB schema, npm deps).
+# Note: Not used by CI/CD (.github/workflows/); for local developer onboarding only.
 set -euo pipefail
+
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." >/dev/null 2>&1 && pwd)"
 
 echo "=========================================="
 echo "  Job Tracker - One-Click Setup"

@@ -6,6 +6,7 @@ export interface BatchDeleteCandidateItem {
   title: string;
   subtitle: string;
   meta?: string;
+  date?: string;
   fields: {
     title: string;
     company: string;
@@ -33,6 +34,8 @@ export const BatchDeleteKeywordModal: React.FC<BatchDeleteKeywordModalProps> = (
   onConfirmDelete,
 }) => {
   const [keywordInput, setKeywordInput] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [matchTitle, setMatchTitle] = useState(true);
   const [matchCompany, setMatchCompany] = useState(true);
   const [matchExtra, setMatchExtra] = useState(true);
@@ -43,6 +46,8 @@ export const BatchDeleteKeywordModal: React.FC<BatchDeleteKeywordModalProps> = (
   useEffect(() => {
     if (!open) return;
     setKeywordInput('');
+    setDateFrom('');
+    setDateTo('');
     setMatchTitle(true);
     setMatchCompany(true);
     setMatchExtra(true);
@@ -68,11 +73,20 @@ export const BatchDeleteKeywordModal: React.FC<BatchDeleteKeywordModalProps> = (
     return allItems;
   }, [allItems, hasActiveFilter, onlyCurrentFilter, filteredIdSet]);
 
+  const hasDateFilter = Boolean(dateFrom || dateTo);
+
   const matches = useMemo(() => {
-    if (parsedKeywords.length === 0) return [];
-    if (!matchTitle && !matchCompany && !matchExtra) return [];
+    if (parsedKeywords.length === 0 && !hasDateFilter) return [];
+    if (parsedKeywords.length > 0 && !matchTitle && !matchCompany && !matchExtra) return [];
 
     return pool.filter((item) => {
+      if (hasDateFilter) {
+        const itemDate = (item.date || '').slice(0, 10);
+        if (!itemDate) return false;
+        if (dateFrom && itemDate < dateFrom) return false;
+        if (dateTo && itemDate > dateTo) return false;
+      }
+      if (parsedKeywords.length === 0) return true;
       const chunks: string[] = [];
       if (matchTitle) chunks.push(item.fields.title);
       if (matchCompany) chunks.push(item.fields.company);
@@ -80,7 +94,7 @@ export const BatchDeleteKeywordModal: React.FC<BatchDeleteKeywordModalProps> = (
       const hay = chunks.join(' ').toLowerCase();
       return parsedKeywords.some((kw) => hay.includes(kw));
     });
-  }, [pool, parsedKeywords, matchTitle, matchCompany, matchExtra]);
+  }, [pool, parsedKeywords, hasDateFilter, dateFrom, dateTo, matchTitle, matchCompany, matchExtra]);
 
   if (!open) return null;
 
@@ -170,6 +184,37 @@ export const BatchDeleteKeywordModal: React.FC<BatchDeleteKeywordModalProps> = (
               />
               <span>Source / Subject</span>
             </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
+            <span className="font-semibold text-slate-500 dark:text-slate-400">Date:</span>
+            <input
+              type="date"
+              aria-label="Date from"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 focus:border-blue-600 focus:outline-none"
+            />
+            <span className="text-slate-400">to</span>
+            <input
+              type="date"
+              aria-label="Date to"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 focus:border-blue-600 focus:outline-none"
+            />
+            {hasDateFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+                className="text-[11px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 underline"
+              >
+                Clear
+              </button>
+            )}
           </div>
 
           {hasActiveFilter && (

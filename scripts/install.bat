@@ -1,5 +1,10 @@
 @echo off
+REM Purpose: Local Windows one-click dev setup (installs uv, Python deps, DB schema, npm deps).
+REM Note: Not used by CI/CD (.github/workflows/); for local developer onboarding only.
 setlocal
+
+cd /d "%~dp0.."
+
 echo ==========================================
 echo   Job Tracker - One-Click Setup (Windows)
 echo ==========================================

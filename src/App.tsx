@@ -625,6 +625,10 @@ export default function App() {
     action: 'dismiss' | 'apply' | 'restore' | 'delete',
   ) => {
     const res = await api.bulkAlerts({ ids, action });
+    if (action === 'delete') {
+      const idSet = new Set(ids);
+      setAlerts((prev) => prev.filter((a) => !idSet.has(a.id)));
+    }
     await loadAllData();
     if (action === 'apply') {
       const msg = `Marked ${res.updated} alert${res.updated === 1 ? '' : 's'} applied (${res.created_applications} added to Applied).`;
@@ -1389,6 +1393,7 @@ export default function App() {
                 title: a.role_title,
                 subtitle: `${a.company}${a.source_platform ? ` · ${a.source_platform}` : ''}`,
                 meta: a.applied_date || a.last_update_date,
+                date: a.applied_date || a.last_update_date,
                 fields: {
                   title: a.role_title,
                   company: a.company,
@@ -1404,6 +1409,7 @@ export default function App() {
                 title: iv.role_title,
                 subtitle: `${iv.company} · ${iv.round_label}`,
                 meta: iv.scheduled_at.replace('T', ' '),
+                date: iv.scheduled_at,
                 fields: {
                   title: iv.role_title,
                   company: iv.company,
@@ -1418,6 +1424,7 @@ export default function App() {
               title: al.job_title,
               subtitle: `${al.source_app}${al.company_name ? ` · ${al.company_name}` : ''}`,
               meta: `${al.relevance_score}%`,
+              date: al.received_at || al.created_at,
               fields: {
                 title: al.job_title,
                 company: al.company_name,

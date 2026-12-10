@@ -171,7 +171,7 @@ export const JobAlertsView: React.FC<JobAlertsViewProps> = ({
 
   useEffect(() => {
     if (page > totalPages) {
-      setPage(1);
+      setPage(totalPages);
     }
   }, [page, totalPages]);
 

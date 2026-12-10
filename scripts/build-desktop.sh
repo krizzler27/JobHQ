@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
+# Purpose: Local macOS/Linux desktop build pipeline (runs tests, PyInstaller sidecar, Vite build, and Tauri bundle).
+# Note: Not used by CI/CD (.github/workflows/release.yml); for local macOS/Linux builds only.
 set -e
 
 echo "==================================================="
 echo "          JobHQ Desktop Build Pipeline             "
 echo "==================================================="
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." >/dev/null 2>&1 && pwd)"
 cd "$DIR"
 
 # 1. Verify Virtual Environment
 if [ ! -f ".venv/bin/python" ]; then
     echo "[ERROR] Python virtual environment not found in .venv."
-    echo "Please run ./install.sh first."
+    echo "Please run ./scripts/install.sh first."
     exit 1
 fi
 

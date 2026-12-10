@@ -1,16 +1,18 @@
 @echo off
+REM Purpose: Local Windows desktop build pipeline (runs tests, PyInstaller sidecar, Vite build, and Tauri bundle).
+REM Note: Not used by CI/CD (.github/workflows/release.yml); for local Windows builds only.
 setlocal enabledelayedexpansion
 
 echo ===================================================
 echo           JobHQ Desktop Build Pipeline
 echo ===================================================
 
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 REM 1. Verify Virtual Environment
 if not exist ".venv\Scripts\python.exe" (
     echo [ERROR] Python virtual environment not found in .venv.
-    echo Please run install.bat first.
+    echo Please run scripts\install.bat first.
     exit /b 1
 )
 
@@ -53,9 +55,9 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM 5. Bundle Native Tauri App
+REM 5. Build Tauri Desktop App
 echo.
-echo [4/4] Bundling Native Desktop App via Tauri CLI...
+echo [4/4] Building Tauri Desktop Installer...
 call npm run tauri build
 if errorlevel 1 (
     echo [ERROR] Tauri build failed.
@@ -64,6 +66,5 @@ if errorlevel 1 (
 
 echo.
 echo ===================================================
-echo [SUCCESS] JobHQ Desktop App built successfully!
-echo Installer located in: src-tauri\target\release\bundle\nsis\
+echo           Desktop Build Complete!
 echo ===================================================
