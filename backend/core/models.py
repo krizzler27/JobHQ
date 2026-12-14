@@ -89,10 +89,6 @@ class ProfileSettings(Base, SerializerMixin):
     __tablename__ = "profile_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    target_titles: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    excluded_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    preferred_locations: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     scan_subject_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="")
     scan_sender_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="")
     scan_exclude_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
@@ -112,17 +108,10 @@ class ProfileSettings(Base, SerializerMixin):
 
     def to_dict(self) -> dict[str, Any]:
         data = super().to_dict()
-        for key in (
-            "target_titles",
-            "keywords",
-            "excluded_keywords",
-            "preferred_locations",
-            "scan_exclude_keywords",
-        ):
-            try:
-                data[key] = json.loads(data[key] or "[]")
-            except Exception:
-                data[key] = []
+        try:
+            data["scan_exclude_keywords"] = json.loads(data["scan_exclude_keywords"] or "[]")
+        except Exception:
+            data["scan_exclude_keywords"] = []
 
         for key, fallback in (
             ("scan_subject_keywords", DEFAULT_SCAN_SUBJECT_KEYWORDS),
@@ -155,6 +144,50 @@ class ProfileSettings(Base, SerializerMixin):
             data["llm_backend"] = "rules"
         data.pop("llm_endpoint", None)
         data.pop("llm_threads", None)
+        return data
+
+
+class CandidateProfile(Base, SerializerMixin):
+    __tablename__ = "candidate_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target_titles: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    skills: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    excluded_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    seniority_levels: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    workplace_types: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    preferred_countries: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    preferred_locations: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    years_experience: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    resume_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    resume_filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    resume_extracted_at: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(32), nullable=False, default=now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        for key in (
+            "target_titles",
+            "skills",
+            "keywords",
+            "excluded_keywords",
+            "seniority_levels",
+            "workplace_types",
+            "preferred_countries",
+            "preferred_locations",
+        ):
+            try:
+                parsed = json.loads(data[key] or "[]")
+                data[key] = parsed if isinstance(parsed, list) else []
+            except Exception:
+                data[key] = []
+        raw_years = data.get("years_experience")
+        if raw_years is not None:
+            try:
+                data["years_experience"] = max(0, min(int(raw_years), 60))
+            except (TypeError, ValueError):
+                data["years_experience"] = None
         return data
 
 

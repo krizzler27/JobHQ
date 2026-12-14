@@ -22,9 +22,11 @@ else:
 
 datas = []
 datas += collect_data_files('llama_cpp')
+datas += collect_data_files('pypdfium2')
 
 binaries = []
 binaries += collect_dynamic_libs('llama_cpp')
+binaries += collect_dynamic_libs('pypdfium2')
 
 hiddenimports = [
     'uvicorn.logging',
@@ -41,6 +43,10 @@ hiddenimports = [
     'pydantic_settings',
     'cryptography',
     'llama_cpp',
+    'pdfplumber',
+    'pdfminer',
+    'pypdfium2',
+    'python_multipart',
 ]
 hiddenimports += collect_submodules('llama_cpp')
 

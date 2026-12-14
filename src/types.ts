@@ -64,12 +64,82 @@ export interface JobAlert {
 
 export type LlmBackend = 'rules' | 'llama_cpp_python';
 
-export interface ProfileSettings {
+export type SeniorityLevel =
+  | 'intern'
+  | 'junior'
+  | 'mid_level'
+  | 'senior'
+  | 'staff'
+  | 'lead'
+  | 'manager'
+  | 'executive';
+
+export type WorkplaceType = 'remote' | 'hybrid' | 'on_site';
+
+export interface CandidateProfile {
   id: number;
   target_titles: string[];
+  skills: string[];
   keywords: string[];
   excluded_keywords: string[];
+  seniority_levels: SeniorityLevel[];
+  workplace_types: WorkplaceType[];
+  preferred_countries: string[];
   preferred_locations: string[];
+  years_experience: number | null;
+  resume_summary: string;
+  resume_filename: string;
+  resume_extracted_at: string;
+  updated_at: string;
+  ai_available?: boolean;
+}
+
+export interface ResumeExtractDraft {
+  target_titles: string[];
+  skills: string[];
+  keywords: string[];
+  seniority_levels: SeniorityLevel[];
+  workplace_types: WorkplaceType[];
+  preferred_countries: string[];
+  preferred_locations: string[];
+  years_experience: number | null;
+  resume_summary: string;
+}
+
+export interface ResumeExtractResult {
+  filename: string;
+  extracted_at: string;
+  parser_mode: 'rules' | 'llama_cpp_python';
+  ai_used: boolean;
+  ai_available: boolean;
+  char_count: number;
+  draft: ResumeExtractDraft;
+  warnings: string[];
+}
+
+export interface ResumeExtractJobStatus {
+  status: 'idle' | 'running' | 'completed' | 'error';
+  phase:
+    | 'idle'
+    | 'reading_file'
+    | 'extracting_text'
+    | 'parsing_rules'
+    | 'ai_extracting'
+    | 'cancelling'
+    | 'done'
+    | 'error';
+  percent: number;
+  message: string;
+  filename: string;
+  use_ai: boolean;
+  result: ResumeExtractResult | null;
+  error: string;
+  started_at: string;
+  finished_at: string;
+}
+
+export interface ProfileSettings {
+  id: number;
   scan_subject_keywords: string[];
   scan_sender_keywords: string[];
   scan_exclude_keywords: string[];

@@ -2,6 +2,7 @@ import type {
   Application,
   ApplicationStatus,
   BackupImportResult,
+  CandidateProfile,
   DashboardSummary,
   DuplicateCheckResult,
   EmailFilterContext,
@@ -18,6 +19,7 @@ import type {
   ModelDownloadStatus,
   ProcessedEmail,
   ProfileSettings,
+  ResumeExtractJobStatus,
   StatsSummary,
   SyncJobStatus,
   UpdatesStatusResponse,
@@ -74,7 +76,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(fullUrl, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data?.error || data?.detail || `Request failed (${res.status})`) as Error & {
+    const rawDetail =
+      typeof data?.error === 'string'
+        ? data.error
+        : typeof data?.detail === 'string'
+          ? data.detail
+          : Array.isArray(data?.detail)
+            ? data.detail.map((d: { msg?: string }) => d?.msg || JSON.stringify(d)).join('; ')
+            : '';
+    const err = new Error(rawDetail || `Request failed (${res.status})`) as Error & {
       status?: number;
     };
     err.status = res.status;
@@ -296,6 +306,31 @@ export const api = {
 
   completeOnboarding: () =>
     request<ProfileSettings>('/api/onboarding/complete', { method: 'POST' }),
+
+  getCandidateProfile: () => request<CandidateProfile>('/api/candidate-profile'),
+
+  updateCandidateProfile: (payload: Partial<CandidateProfile>) =>
+    request<CandidateProfile>('/api/candidate-profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  extractResume: (file: File, useAi = false) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('use_ai', useAi ? 'true' : 'false');
+    return request<ResumeExtractJobStatus>('/api/candidate-profile/extract-resume', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  getResumeExtractStatus: () =>
+    request<ResumeExtractJobStatus>('/api/candidate-profile/extract-status'),
+
+  cancelResumeExtract: () =>
+    request<ResumeExtractJobStatus>('/api/candidate-profile/extract-cancel', { method: 'POST' }),
 
   getRecommendedSlms: () =>
     request<LlmRecommendationsResponse>('/api/llm/recommendations'),

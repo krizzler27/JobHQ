@@ -16,6 +16,7 @@ from backend.core.normalizers import (
 )
 from backend.repositories.alerts import JobAlertRepository
 from backend.repositories.applications import ApplicationRepository
+from backend.repositories.candidate_profile import CandidateProfileRepository
 from backend.repositories.interviews import InterviewRepository
 from backend.repositories.profile import ProfileRepository
 
@@ -43,6 +44,7 @@ class BackupRestoreService:
             for al in self.session.scalars(select(JobAlert).order_by(JobAlert.id.asc()))
         ]
         profile = ProfileRepository(self.session).get_or_create().to_dict()
+        candidate_profile = CandidateProfileRepository(self.session).get_or_create().to_dict()
         return {
             "format": self.FORMAT_NAME,
             "version": self.FORMAT_VERSION,
@@ -57,6 +59,7 @@ class BackupRestoreService:
                 "interviews": ivs,
                 "job_alerts": alerts,
                 "profile_settings": profile,
+                "candidate_profile": candidate_profile,
             },
         }
 
@@ -76,6 +79,7 @@ class BackupRestoreService:
         ivs_in = data_obj.get("interviews", [])
         alerts_in = data_obj.get("job_alerts", [])
         profile_in = data_obj.get("profile_settings")
+        candidate_in = data_obj.get("candidate_profile")
 
         if not isinstance(apps_in, list) or not isinstance(ivs_in, list) or not isinstance(alerts_in, list):
             raise ValueError(
@@ -238,10 +242,6 @@ class BackupRestoreService:
         profile_updated = False
         if include_profile and isinstance(profile_in, dict):
             allowed_keys = (
-                "target_titles",
-                "keywords",
-                "excluded_keywords",
-                "preferred_locations",
                 "scan_subject_keywords",
                 "scan_sender_keywords",
                 "scan_exclude_keywords",
@@ -254,6 +254,41 @@ class BackupRestoreService:
             profile_payload = {k: profile_in[k] for k in allowed_keys if k in profile_in}
             if profile_payload:
                 ProfileRepository(self.session).update(profile_payload)
+                profile_updated = True
+
+            # Migrate legacy candidate fields from pre-CandidateProfile backup files
+            if not isinstance(candidate_in, dict):
+                legacy_candidate_keys = (
+                    "target_titles",
+                    "keywords",
+                    "excluded_keywords",
+                    "preferred_locations",
+                )
+                legacy_payload = {
+                    k: profile_in[k] for k in legacy_candidate_keys if k in profile_in
+                }
+                if legacy_payload:
+                    CandidateProfileRepository(self.session).update(legacy_payload)
+                    profile_updated = True
+
+        if include_profile and isinstance(candidate_in, dict):
+            candidate_keys = (
+                "target_titles",
+                "skills",
+                "keywords",
+                "excluded_keywords",
+                "seniority_levels",
+                "workplace_types",
+                "preferred_countries",
+                "preferred_locations",
+                "years_experience",
+                "resume_summary",
+                "resume_filename",
+                "resume_extracted_at",
+            )
+            candidate_payload = {k: candidate_in[k] for k in candidate_keys if k in candidate_in}
+            if candidate_payload:
+                CandidateProfileRepository(self.session).update(candidate_payload)
                 profile_updated = True
 
         self.session.flush()

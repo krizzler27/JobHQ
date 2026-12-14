@@ -32,6 +32,7 @@ from backend.parsing.html_links import match_job_alert_link, merge_link_items
 from backend.parsing.scorer import score_job_title
 from backend.repositories.alerts import JobAlertRepository
 from backend.repositories.applications import ApplicationRepository
+from backend.repositories.candidate_profile import CandidateProfileRepository
 from backend.repositories.imap_config import ImapConfigRepository
 from backend.repositories.interviews import InterviewRepository
 from backend.repositories.processed_emails import ProcessedEmailRepository
@@ -59,6 +60,15 @@ class ImapSyncService:
             if source == "none":
                 raise ValueError("IMAP mailbox is not configured. Connect your email first.")
             profile_dict = ProfileRepository(session).get_or_create().to_dict()
+            candidate_dict = CandidateProfileRepository(session).get_or_create().to_dict()
+            profile_dict = {
+                **profile_dict,
+                "target_titles": candidate_dict.get("target_titles", []),
+                "skills": candidate_dict.get("skills", []),
+                "keywords": candidate_dict.get("keywords", []),
+                "excluded_keywords": candidate_dict.get("excluded_keywords", []),
+                "preferred_locations": candidate_dict.get("preferred_locations", []),
+            }
             past_apps = [a.to_dict() for a in ApplicationRepository(session).list_filtered()]
 
         known_thread_ids = {

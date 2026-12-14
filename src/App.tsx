@@ -48,6 +48,7 @@ import { openExternalUrl } from './utils/externalLink';
 import type {
   Application,
   ApplicationStatus,
+  CandidateProfile,
   DashboardSummary,
   DuplicateMatch,
   Interview,
@@ -175,6 +176,7 @@ export default function App() {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [alerts, setAlerts] = useState<JobAlert[]>([]);
   const [profile, setProfile] = useState<ProfileSettings | null>(null);
+  const [candidateProfile, setCandidateProfile] = useState<CandidateProfile | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [syncJob, setSyncJob] = useState<SyncJobStatus | null>(null);
@@ -229,18 +231,20 @@ export default function App() {
 
   const loadAllData = useCallback(async (retryCount = 0) => {
     try {
-      const [dashRes, statsRes, ivRes, alertRes, profRes] = await Promise.all([
+      const [dashRes, statsRes, ivRes, alertRes, profRes, candRes] = await Promise.all([
         api.getDashboard(),
         api.getStats('all'),
         api.listInterviews('all'),
         api.listAlerts({ status: 'all' }),
         api.getProfile(),
+        api.getCandidateProfile(),
       ]);
       setDashboard(dashRes);
       setOverviewStats(statsRes);
       setInterviews(ivRes.interviews);
       setAlerts(alertRes.alerts);
       setProfile(profRes);
+      setCandidateProfile(candRes);
       setStatsRefreshKey((k) => k + 1);
 
       if (!onboardingChecked) {
@@ -842,6 +846,11 @@ export default function App() {
     await loadAllData();
   };
 
+  const handleSaveCandidateProfile = async (updates: Partial<CandidateProfile>) => {
+    const saved = await api.updateCandidateProfile(updates);
+    setCandidateProfile(saved);
+  };
+
   const handleDisconnectImap = async () => {
     await api.disconnectImap();
     await loadAllData();
@@ -1313,8 +1322,10 @@ export default function App() {
           ) : (
             <ProfileSettingsView
               profile={profile}
+              candidateProfile={candidateProfile}
               imapStatus={dashboard?.imap || null}
               onSaveProfile={handleSaveProfile}
+              onSaveCandidateProfile={handleSaveCandidateProfile}
               onOpenImapModal={() => setShowImapModal(true)}
               onOpenOnboarding={() => setShowOnboarding(true)}
               onDataRestored={loadAllData}
@@ -1386,6 +1397,7 @@ export default function App() {
         open={showOnboarding}
         imapStatus={imap || null}
         profile={profile}
+        candidateProfile={candidateProfile}
         onFinish={async () => {
           setShowOnboarding(false);
           await loadAllData();

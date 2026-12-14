@@ -104,6 +104,37 @@ class SlmPromptBuilder:
             {"role": "user", "content": user_prompt},
         ]
 
+    @staticmethod
+    def clean_resume_for_slm(resume_text: str, max_chars: int = 1450) -> str:
+        lines: list[str] = []
+        for raw in resume_text.splitlines():
+            line = re.sub(r"\s+", " ", raw).strip()
+            if not line:
+                continue
+            lines.append(line)
+            if sum(len(x) + 1 for x in lines) >= max_chars:
+                break
+        return "\n".join(lines)[:max_chars]
+
+    @classmethod
+    def build_resume_extraction_messages(cls, resume_text: str) -> list[dict]:
+        cleaned = cls.clean_resume_for_slm(resume_text)
+        user_prompt = (
+            "Extract candidate job-matching profile from this resume. Return ONLY valid JSON with exact keys:\n"
+            '{"target_titles":[],"skills":[],"seniority_levels":["intern|junior|mid_level|senior|staff|lead|manager|executive"],'
+            '"workplace_types":["remote|hybrid|on_site"],"preferred_countries":["ISO-2 like IN, US"],'
+            '"preferred_locations":[],"years_experience":null,"resume_summary":""}\n'
+            "Keep target_titles <= 5, skills <= 20, resume_summary <= 220 chars. Use empty list if unknown.\n\n"
+            f"Resume:\n{cleaned}"
+        )
+        return [
+            {
+                "role": "system",
+                "content": "You are a precise resume-to-JSON parser. Output ONLY valid JSON matching the exact schema.",
+            },
+            {"role": "user", "content": user_prompt},
+        ]
+
 
 def extract_json_object(raw_text: str) -> dict | None:
     if not raw_text:
