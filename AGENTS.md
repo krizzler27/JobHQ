@@ -143,3 +143,10 @@ cmd /c npm run test        # (tsx --test src/**/*.test.ts)
 > [!IMPORTANT]
 > - Ensure all frontend imports use explicit extensions compatible with Vite and Node ESM resolution (`.tsx`, `.ts`).
 > - Ensure all Python imports use direct module paths.
+
+---
+
+## 7. Release & Dependency Lockfile Guardrail
+
+- **Always Sync `uv.lock`**: Whenever `pyproject.toml` (dependencies or `version`) is edited, you **MUST** run `uv lock` and commit `uv.lock` in the same commit. CI/CD runs `uv sync --locked`, which fails if `pyproject.toml` and `uv.lock` are out of sync.
+- **Version Bump Checklist**: Update `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `backend/core/config.py`, `pyproject.toml`, and `package.json`, then run `uv lock` before committing and tagging `vX.Y.Z`. Update `releases/manifest.json` (`latest_version`) only after the GitHub Release is published.
