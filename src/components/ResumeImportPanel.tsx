@@ -140,7 +140,7 @@ export const ResumeImportPanel: React.FC<ResumeImportPanelProps> = ({
     onApplyDraft(extractDraft, mode);
     setExtractDraft(null);
     setDraftAppliedNotice(
-      `Applied (${mode === 'merge' ? 'merged' : 'replaced'}) — save to keep these fields.`,
+      `Applied (${mode === 'merge' ? 'merged' : 'replaced'}) - save to keep these fields.`,
     );
     toast.info('Draft applied to form', 'Review the fields below and save your preferences.');
   };
@@ -216,7 +216,7 @@ export const ResumeImportPanel: React.FC<ResumeImportPanelProps> = ({
         </label>
         <span className="text-[11px] text-stone-500 dark:text-slate-400">
           {aiAvailable
-            ? 'Local AI model ready — improves role titles, skills, and summary.'
+            ? 'Local AI model ready (improves role titles, skills, and summary).'
             : 'Optional: configure a local model in Scan Filters & AI.'}
         </span>
       </div>

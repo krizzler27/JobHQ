@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronDown,
   Columns3,
+  Compass,
   Inbox,
   LayoutDashboard,
   Mail,
@@ -31,6 +32,7 @@ export type NavTab =
   | 'calendar'
   | 'interviews'
   | 'alerts'
+  | 'jobs'
   | 'scans'
   | 'profile';
 
@@ -41,6 +43,7 @@ export const NAV_ITEMS: { id: NavTab; label: string; icon: React.FC<{ className?
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'interviews', label: 'Interviews', icon: Calendar },
   { id: 'alerts', label: 'Job Alerts', icon: Briefcase },
+  { id: 'jobs', label: 'Jobs', icon: Compass },
   { id: 'scans', label: 'Scanned Emails', icon: Inbox },
   { id: 'profile', label: 'Settings', icon: SlidersHorizontal },
 ];
@@ -52,6 +55,7 @@ export interface AppSidebarProps {
   onSelectTab: (tab: NavTab) => void;
   relevantAlertsCount: number;
   upcomingInterviewsCount: number;
+  discoveredJobsCount?: number;
   imap?: ImapStatus | null;
   onOpenImapModal: () => void;
   theme?: ThemeMode;
@@ -65,6 +69,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onSelectTab,
   relevantAlertsCount,
   upcomingInterviewsCount,
+  discoveredJobsCount = 0,
   imap,
   onOpenImapModal,
   theme = 'system',
@@ -155,6 +160,11 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                   {item.id === 'alerts' && relevantAlertsCount > 0 && (
                     <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#234aff]/10 dark:bg-blue-900/60 text-[#234aff] dark:text-blue-300">
                       {relevantAlertsCount}
+                    </span>
+                  )}
+                  {item.id === 'jobs' && discoveredJobsCount > 0 && (
+                    <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#234aff]/10 dark:bg-blue-900/60 text-[#234aff] dark:text-blue-300">
+                      {discoveredJobsCount}
                     </span>
                   )}
                   {item.id === 'interviews' && upcomingInterviewsCount > 0 && (

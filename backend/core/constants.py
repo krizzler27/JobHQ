@@ -3,6 +3,7 @@
 VALID_APP_STATUSES = ("applied", "interviewing", "offer", "rejected", "ghosted")
 VALID_INTERVIEW_STATUSES = ("upcoming", "completed", "cancelled")
 VALID_ALERT_STATUSES = ("suggested", "applied", "dismissed")
+VALID_DISCOVERED_JOB_STATUSES = ("new", "saved", "applied", "dismissed")
 VALID_LLM_BACKENDS = ("rules", "llama_cpp_python")
 VALID_SENIORITY_LEVELS = (
     "intern",

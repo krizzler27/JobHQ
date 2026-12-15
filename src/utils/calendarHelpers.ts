@@ -103,7 +103,7 @@ export function normalizeCalendarEvents(
     events.push({
       id: `app-${app.id}`,
       kind,
-      title: `${app.company} — ${app.role_title}`,
+      title: `${app.company} - ${app.role_title}`,
       company: app.company,
       role_title: app.role_title,
       dateKey,

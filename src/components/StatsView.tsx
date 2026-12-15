@@ -502,7 +502,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
                             {plat.interview_rate_pct}%
                           </td>
                           <td className="px-4 py-2 text-right font-mono-tabular text-stone-500 dark:text-slate-400">
-                            {plat.avg_response_days !== null ? `${plat.avg_response_days}d` : '—'}
+                            {plat.avg_response_days !== null ? `${plat.avg_response_days}d` : '-'}
                           </td>
                         </tr>
                       ))}

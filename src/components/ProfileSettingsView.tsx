@@ -3,6 +3,7 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
+  Compass,
   Cpu,
   Database,
   Filter,
@@ -29,12 +30,14 @@ import { EmailReaderPanel } from './EmailReaderPanel';
 import { BackupRestoreSection } from './BackupRestoreSection';
 import { BackgroundJobsSection } from './BackgroundJobsSection';
 import { ImapConnectionForm } from './ImapModal';
+import { TheirStackConfigPanel } from './TheirStackConfigPanel';
 import type { WorkerConfig } from '../types';
 
 interface ProfileSettingsViewProps {
   profile: ProfileSettings | null;
   candidateProfile: CandidateProfile | null;
   imapStatus: ImapStatus | null;
+  initialTab?: SettingsTab;
   onSaveProfile: (updates: Partial<ProfileSettings>) => Promise<void>;
   onSaveCandidateProfile: (updates: Partial<CandidateProfile>) => Promise<void>;
   onOpenImapModal: () => void;
@@ -114,7 +117,7 @@ export const AutoSyncScheduleEditor: React.FC<AutoSyncScheduleEditorProps> = ({
               <button
                 key={tpl.cron}
                 type="button"
-                title={`${tpl.cron} — ${tpl.hint}`}
+                title={`${tpl.cron}: ${tpl.hint}`}
                 onClick={() => {
                   onChangeCron(tpl.cron);
                   if (!enabled) onChangeEnabled(true);
@@ -280,12 +283,13 @@ export const FilterKeywordEditor: React.FC<FilterKeywordEditorProps> = ({
   );
 };
 
-type SettingsTab = 'preferences' | 'email-sync' | 'filters-ai' | 'automation' | 'backup';
+export type SettingsTab = 'preferences' | 'theirstack' | 'email-sync' | 'filters-ai' | 'automation' | 'backup';
 
 export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   profile,
   candidateProfile,
   imapStatus,
+  initialTab = 'preferences',
   onSaveProfile,
   onSaveCandidateProfile,
   onOpenImapModal,
@@ -293,7 +297,10 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   onDataRestored,
   onRefreshImap,
 }) => {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('preferences');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [targetTitles, setTargetTitles] = useState('');
   const [skills, setSkills] = useState('');
   const [keywords, setKeywords] = useState('');
@@ -536,6 +543,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
 
   const tabs: { id: SettingsTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'preferences', label: 'Job Preferences', icon: Briefcase },
+    { id: 'theirstack', label: 'TheirStack Jobs', icon: Compass },
     { id: 'email-sync', label: 'Email Connection', icon: Mail },
     { id: 'filters-ai', label: 'Scan Filters & AI', icon: Sliders },
     { id: 'automation', label: 'Background Jobs', icon: Cpu },
@@ -570,7 +578,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
                 {savedNotice}
               </span>
             )}
-            {activeTab !== 'backup' && activeTab !== 'automation' && activeTab !== 'email-sync' && (
+            {activeTab !== 'backup' && activeTab !== 'automation' && activeTab !== 'email-sync' && activeTab !== 'theirstack' && (
               <button
                 type="button"
                 onClick={() => handleSave()}
@@ -647,6 +655,11 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
           saving={saving}
           onSubmit={handleSave}
         />
+      )}
+
+      {/* TAB 2: TheirStack Jobs */}
+      {activeTab === 'theirstack' && (
+        <TheirStackConfigPanel />
       )}
 
       {/* TAB 2: Email Connection */}

@@ -273,3 +273,78 @@ class Announcement(Base, SerializerMixin):
             "dismissed": bool(self.dismissed),
             "dismissed_at": self.dismissed_at.isoformat() if self.dismissed_at else None,
         }
+
+
+class TheirStackConfig(Base, SerializerMixin):
+    __tablename__ = "theirstack_configs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    api_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    daily_credit_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    max_age_days: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    direct_employer_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_discovered_at: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    seen_job_ids: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    credits_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    last_credits_charged: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    last_sync_at: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(32), nullable=False, default=now_iso)
+
+    def to_masked_dict(self, api_key_preview: str = "") -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "is_enabled": bool(self.is_enabled),
+            "has_api_key": bool(self.api_key_encrypted),
+            "api_key_preview": api_key_preview,
+            "daily_credit_limit": int(self.daily_credit_limit or 10),
+            "max_age_days": int(self.max_age_days or 5),
+            "direct_employer_only": bool(self.direct_employer_only),
+            "last_discovered_at": self.last_discovered_at or "",
+            "credits_remaining": self.credits_remaining,
+            "last_credits_charged": self.last_credits_charged,
+            "last_sync_at": self.last_sync_at or "",
+            "updated_at": self.updated_at or "",
+        }
+
+
+class DiscoveredJob(Base, SerializerMixin):
+    __tablename__ = "discovered_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    theirstack_job_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, index=True)
+    job_title: Mapped[str] = mapped_column(String(255), nullable=False)
+    company: Mapped[str] = mapped_column(String(255), nullable=False)
+    company_domain: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    location: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    short_location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    country_code: Mapped[str] = mapped_column(String(8), nullable=False, default="")
+    workplace_type: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    seniority: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    employment_statuses: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    easy_apply: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    job_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    date_posted: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    discovered_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", index=True)
+    technologies: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    relevance_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0, index=True)
+    relevance_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="new", index=True)
+    application_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    created_at: Mapped[str] = mapped_column(String(32), nullable=False, default=now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        for field in ("employment_statuses", "technologies"):
+            raw = data.get(field)
+            if isinstance(raw, str):
+                try:
+                    parsed = json.loads(raw)
+                    data[field] = parsed if isinstance(parsed, list) else []
+                except (ValueError, TypeError):
+                    data[field] = []
+            elif not isinstance(raw, list):
+                data[field] = []
+        data["easy_apply"] = bool(data.get("easy_apply"))
+        return data

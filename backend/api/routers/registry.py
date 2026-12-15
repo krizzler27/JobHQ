@@ -14,6 +14,7 @@ from backend.api.routers import (
     interviews,
     llm,
     profile,
+    theirstack_jobs,
     updates,
     workers,
 )
@@ -25,6 +26,7 @@ ALL_ROUTERS = (
     applications.router,
     interviews.router,
     alerts.router,
+    theirstack_jobs.router,
     profile.router,
     candidate_profile.router,
     llm.router,

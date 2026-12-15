@@ -309,7 +309,7 @@ export const InterviewsView: React.FC<InterviewsViewProps> = ({
                     </td>
                     <td className="py-3 px-4 text-xs text-stone-700 dark:text-slate-300 font-medium">{iv.round_label}</td>
                     <td className="py-3 px-4 text-xs text-stone-600 dark:text-slate-400">
-                      {iv.interviewer_names || '—'}
+                      {iv.interviewer_names || '-'}
                     </td>
                     <td className="py-3 px-4">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${st.badge}`}>{st.label}</span>

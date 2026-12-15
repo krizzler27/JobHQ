@@ -35,11 +35,13 @@ import type { EmailFilterTarget } from './components/EmailFilterModal';
 import { ImapModal } from './components/ImapModal';
 import { InterviewsView } from './components/InterviewsView';
 import { JobAlertsView } from './components/JobAlertsView';
+import { JobsDiscoveryView } from './components/JobsDiscoveryView';
 import { KanbanBoard } from './components/KanbanBoard';
 import { MoveAlertModal } from './components/MoveAlertModal';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { OverviewView } from './components/OverviewView';
 import { ProfileSettingsView } from './components/ProfileSettingsView';
+import type { SettingsTab } from './components/ProfileSettingsView';
 import { ReleaseNotificationBanner } from './components/ReleaseNotificationBanner.tsx';
 import { ScanLogView } from './components/ScanLogView';
 import { StatsView } from './components/StatsView';
@@ -134,6 +136,8 @@ const calculateSyncProgress = (syncJob: SyncJobStatus) => {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('preferences');
+  const [discoveredJobsCount, setDiscoveredJobsCount] = useState<number>(0);
   const [appViewMode, setAppViewMode] = useState<'kanban' | 'table'>('kanban');
   const [appStatusFilter, setAppStatusFilter] = useState<'all' | ApplicationStatus>('all');
   const [appStaleOnly, setAppStaleOnly] = useState(false);
@@ -937,9 +941,15 @@ export default function App() {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={toggleSidebar}
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            if (tab === 'profile') {
+              setSettingsInitialTab('preferences');
+            }
+            setActiveTab(tab);
+          }}
           relevantAlertsCount={dashboard?.kpis.relevant_alerts || 0}
           upcomingInterviewsCount={dashboard?.kpis.upcoming_interviews || 0}
+          discoveredJobsCount={discoveredJobsCount}
           imap={imap}
           onOpenImapModal={() => setShowImapModal(true)}
           theme={theme}
@@ -1287,7 +1297,7 @@ export default function App() {
                 setEmailFilterTarget({
                   kind: 'interview',
                   id: iv.id,
-                  label: `${iv.company} — ${iv.role_title}`,
+                  label: `${iv.company} - ${iv.role_title}`,
                 })
               }
             />
@@ -1312,6 +1322,17 @@ export default function App() {
                 })
               }
             />
+          ) : activeTab === 'jobs' ? (
+            <JobsDiscoveryView
+              candidateProfile={candidateProfile}
+              onSaveCandidateProfile={handleSaveCandidateProfile}
+              onCountsChanged={setDiscoveredJobsCount}
+              onApplicationCreated={loadAllData}
+              onOpenSettings={() => {
+                setSettingsInitialTab('theirstack');
+                setActiveTab('profile');
+              }}
+            />
           ) : activeTab === 'scans' ? (
             <ScanLogView
               refreshKey={scanRefreshKey}
@@ -1324,6 +1345,7 @@ export default function App() {
               profile={profile}
               candidateProfile={candidateProfile}
               imapStatus={dashboard?.imap || null}
+              initialTab={settingsInitialTab}
               onSaveProfile={handleSaveProfile}
               onSaveCandidateProfile={handleSaveCandidateProfile}
               onOpenImapModal={() => setShowImapModal(true)}
