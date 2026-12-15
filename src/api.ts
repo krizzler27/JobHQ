@@ -2,7 +2,10 @@ import type {
   Application,
   ApplicationStatus,
   BackupImportResult,
+  CandidateProfile,
   DashboardSummary,
+  DiscoveredJob,
+  DiscoveredJobStatus,
   DuplicateCheckResult,
   EmailFilterContext,
   ImapPreset,
@@ -16,10 +19,18 @@ import type {
   LlmRecommendationsResponse,
   LlmTestResult,
   ModelDownloadStatus,
+  PlaybookListResponse,
   ProcessedEmail,
   ProfileSettings,
+  ResumeExtractJobStatus,
   StatsSummary,
   SyncJobStatus,
+  TheirStackBalanceResult,
+  TheirStackConfig,
+  TheirStackConvertResult,
+  TheirStackFetchResult,
+  TheirStackListResponse,
+  TheirStackPreviewResult,
   UpdatesStatusResponse,
   WorkerConfig,
 } from './types';
@@ -74,7 +85,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(fullUrl, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data?.error || data?.detail || `Request failed (${res.status})`) as Error & {
+    const rawDetail =
+      typeof data?.error === 'string'
+        ? data.error
+        : typeof data?.detail === 'string'
+          ? data.detail
+          : Array.isArray(data?.detail)
+            ? data.detail.map((d: { msg?: string }) => d?.msg || JSON.stringify(d)).join('; ')
+            : '';
+    const err = new Error(rawDetail || `Request failed (${res.status})`) as Error & {
       status?: number;
     };
     err.status = res.status;
@@ -297,6 +316,31 @@ export const api = {
   completeOnboarding: () =>
     request<ProfileSettings>('/api/onboarding/complete', { method: 'POST' }),
 
+  getCandidateProfile: () => request<CandidateProfile>('/api/candidate-profile'),
+
+  updateCandidateProfile: (payload: Partial<CandidateProfile>) =>
+    request<CandidateProfile>('/api/candidate-profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  extractResume: (file: File, useAi = false) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('use_ai', useAi ? 'true' : 'false');
+    return request<ResumeExtractJobStatus>('/api/candidate-profile/extract-resume', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  getResumeExtractStatus: () =>
+    request<ResumeExtractJobStatus>('/api/candidate-profile/extract-status'),
+
+  cancelResumeExtract: () =>
+    request<ResumeExtractJobStatus>('/api/candidate-profile/extract-cancel', { method: 'POST' }),
+
   getRecommendedSlms: () =>
     request<LlmRecommendationsResponse>('/api/llm/recommendations'),
 
@@ -392,6 +436,73 @@ export const api = {
       `/api/updates/announcements/${encodeURIComponent(id)}/dismiss`,
       { method: 'POST' }
     ),
+
+  listDiscoveredJobs: (opts?: { status?: string; search?: string; limit?: number; offset?: number }) => {
+    const params = new URLSearchParams();
+    if (opts?.status && opts.status !== 'all') params.set('status', opts.status);
+    if (opts?.search?.trim()) params.set('search', opts.search.trim());
+    if (opts?.limit) params.set('limit', String(opts.limit));
+    if (opts?.offset) params.set('offset', String(opts.offset));
+    const qs = params.toString();
+    return request<TheirStackListResponse>(`/api/jobs${qs ? `?${qs}` : ''}`);
+  },
+
+  getTheirStackConfig: () => request<TheirStackConfig>('/api/jobs/config'),
+
+  updateTheirStackConfig: (payload: {
+    is_enabled?: boolean;
+    api_key?: string;
+    clear_api_key?: boolean;
+    daily_credit_limit?: number;
+    max_age_days?: number;
+    direct_employer_only?: boolean;
+  }) =>
+    request<TheirStackConfig>('/api/jobs/config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  syncTheirStackBalance: () =>
+    request<TheirStackBalanceResult>('/api/jobs/balance', { method: 'POST' }),
+
+  resetTheirStackCursor: () =>
+    request<TheirStackConfig>('/api/jobs/reset-cursor', { method: 'POST' }),
+
+  previewTheirStackCount: () =>
+    request<TheirStackPreviewResult>('/api/jobs/preview-count', { method: 'POST' }),
+
+  fetchTheirStackJobs: (n?: number) =>
+    request<TheirStackFetchResult>('/api/jobs/fetch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(n ? { n } : {}),
+    }),
+
+  updateDiscoveredJobStatus: (jobId: number, status: DiscoveredJobStatus) =>
+    request<DiscoveredJob>(`/api/jobs/${jobId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    }),
+
+  convertDiscoveredJob: (jobId: number, status = 'applied') =>
+    request<TheirStackConvertResult>(`/api/jobs/${jobId}/convert`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    }),
+
+  deleteDiscoveredJob: (jobId: number) =>
+    request<{ deleted: boolean; id: number }>(`/api/jobs/${jobId}`, { method: 'DELETE' }),
+
+  listPlaybookArticles: (opts?: { category?: string; search?: string }) => {
+    const params = new URLSearchParams();
+    if (opts?.category && opts.category !== 'All') params.set('category', opts.category);
+    if (opts?.search?.trim()) params.set('search', opts.search.trim());
+    const qs = params.toString();
+    return request<PlaybookListResponse>(`/api/playbook${qs ? `?${qs}` : ''}`);
+  },
 };
 
 export const APPLICATION_STAGES: {

@@ -3,6 +3,7 @@ import {
   Briefcase,
   CheckCircle2,
   Clock,
+  Compass,
   Cpu,
   Database,
   Filter,
@@ -15,22 +16,30 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type {
+  CandidateProfile,
   ImapStatus,
   LlmBackend,
   ProfileSettings,
+  SeniorityLevel,
+  WorkplaceType,
 } from '../types';
 import { describeCron } from '../utils/appHelpers';
 import { useToast } from '../context/ToastContext';
+import { CandidateProfileSection } from './CandidateProfileSection';
 import { EmailReaderPanel } from './EmailReaderPanel';
 import { BackupRestoreSection } from './BackupRestoreSection';
 import { BackgroundJobsSection } from './BackgroundJobsSection';
 import { ImapConnectionForm } from './ImapModal';
+import { TheirStackConfigPanel } from './TheirStackConfigPanel';
 import type { WorkerConfig } from '../types';
 
 interface ProfileSettingsViewProps {
   profile: ProfileSettings | null;
+  candidateProfile: CandidateProfile | null;
   imapStatus: ImapStatus | null;
+  initialTab?: SettingsTab;
   onSaveProfile: (updates: Partial<ProfileSettings>) => Promise<void>;
+  onSaveCandidateProfile: (updates: Partial<CandidateProfile>) => Promise<void>;
   onOpenImapModal: () => void;
   onOpenOnboarding: () => void;
   onDataRestored: () => Promise<void>;
@@ -108,7 +117,7 @@ export const AutoSyncScheduleEditor: React.FC<AutoSyncScheduleEditorProps> = ({
               <button
                 key={tpl.cron}
                 type="button"
-                title={`${tpl.cron} — ${tpl.hint}`}
+                title={`${tpl.cron}: ${tpl.hint}`}
                 onClick={() => {
                   onChangeCron(tpl.cron);
                   if (!enabled) onChangeEnabled(true);
@@ -274,22 +283,36 @@ export const FilterKeywordEditor: React.FC<FilterKeywordEditorProps> = ({
   );
 };
 
-type SettingsTab = 'preferences' | 'email-sync' | 'filters-ai' | 'automation' | 'backup';
+export type SettingsTab = 'preferences' | 'theirstack' | 'email-sync' | 'filters-ai' | 'automation' | 'backup';
 
 export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
   profile,
+  candidateProfile,
   imapStatus,
+  initialTab = 'preferences',
   onSaveProfile,
+  onSaveCandidateProfile,
   onOpenImapModal,
   onOpenOnboarding,
   onDataRestored,
   onRefreshImap,
 }) => {
-  const [activeTab, setActiveTab] = useState<SettingsTab>('preferences');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [targetTitles, setTargetTitles] = useState('');
+  const [skills, setSkills] = useState('');
   const [keywords, setKeywords] = useState('');
   const [excluded, setExcluded] = useState('');
   const [locations, setLocations] = useState('');
+  const [countries, setCountries] = useState('');
+  const [seniorityLevels, setSeniorityLevels] = useState<SeniorityLevel[]>([]);
+  const [workplaceTypes, setWorkplaceTypes] = useState<WorkplaceType[]>([]);
+  const [yearsExperience, setYearsExperience] = useState('');
+  const [resumeSummary, setResumeSummary] = useState('');
+  const [resumeFilename, setResumeFilename] = useState('');
+  const [resumeExtractedAt, setResumeExtractedAt] = useState('');
   const [scanSubjectKeywords, setScanSubjectKeywords] = useState<string[]>([]);
   const [scanSenderKeywords, setScanSenderKeywords] = useState<string[]>([]);
   const [scanExcludeKeywords, setScanExcludeKeywords] = useState<string[]>([]);
@@ -355,10 +378,6 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
       skipFormSyncRef.current = false;
       return;
     }
-    setTargetTitles((profile.target_titles || []).join(', '));
-    setKeywords((profile.keywords || []).join(', '));
-    setExcluded((profile.excluded_keywords || []).join(', '));
-    setLocations((profile.preferred_locations || []).join(', '));
     setScanSubjectKeywords(Array.isArray(profile.scan_subject_keywords) ? profile.scan_subject_keywords : []);
     setScanSenderKeywords(Array.isArray(profile.scan_sender_keywords) ? profile.scan_sender_keywords : []);
     setScanExcludeKeywords(Array.isArray(profile.scan_exclude_keywords) ? profile.scan_exclude_keywords : []);
@@ -368,7 +387,27 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
     setGhostThresholdDays(String(profile.ghost_threshold_days || 10));
     setLlmBackend(profile.llm_backend || 'rules');
     setLlmModelPath(profile.llm_model_path || '');
-  }, [profile]);
+  }, [profile, candidateProfile]);
+
+  useEffect(() => {
+    if (!candidateProfile) return;
+    setTargetTitles((candidateProfile.target_titles || []).join(', '));
+    setSkills((candidateProfile.skills || []).join(', '));
+    setKeywords((candidateProfile.keywords || []).join(', '));
+    setExcluded((candidateProfile.excluded_keywords || []).join(', '));
+    setLocations((candidateProfile.preferred_locations || []).join(', '));
+    setCountries((candidateProfile.preferred_countries || []).join(', '));
+    setSeniorityLevels(Array.isArray(candidateProfile.seniority_levels) ? candidateProfile.seniority_levels : []);
+    setWorkplaceTypes(Array.isArray(candidateProfile.workplace_types) ? candidateProfile.workplace_types : []);
+    setYearsExperience(
+      candidateProfile.years_experience !== null && candidateProfile.years_experience !== undefined
+        ? String(candidateProfile.years_experience)
+        : '',
+    );
+    setResumeSummary(candidateProfile.resume_summary || '');
+    setResumeFilename(candidateProfile.resume_filename || '');
+    setResumeExtractedAt(candidateProfile.resume_extracted_at || '');
+  }, [candidateProfile]);
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -379,15 +418,36 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
       toast.error('Invalid threshold', msg);
       return;
     }
+    let parsedYears: number | null = null;
+    if (yearsExperience.trim()) {
+      const y = Number.parseInt(yearsExperience.trim(), 10);
+      if (!Number.isInteger(y) || y < 0 || y > 60) {
+        const msg = 'Years of Experience must be a whole number between 0 and 60.';
+        setSaveError(msg);
+        toast.error('Invalid experience', msg);
+        return;
+      }
+      parsedYears = y;
+    }
     setSaving(true);
     setSavedNotice('');
     setSaveError('');
     try {
-      await onSaveProfile({
+      await onSaveCandidateProfile({
         target_titles: parseList(targetTitles),
+        skills: parseList(skills),
         keywords: parseList(keywords),
         excluded_keywords: parseList(excluded),
         preferred_locations: parseList(locations),
+        preferred_countries: parseList(countries).map((c) => c.toUpperCase()),
+        seniority_levels: seniorityLevels,
+        workplace_types: workplaceTypes,
+        years_experience: parsedYears,
+        resume_summary: resumeSummary.trim(),
+        resume_filename: resumeFilename.trim(),
+        resume_extracted_at: resumeExtractedAt.trim(),
+      });
+      await onSaveProfile({
         scan_subject_keywords: scanSubjectKeywords,
         scan_sender_keywords: scanSenderKeywords,
         scan_exclude_keywords: scanExcludeKeywords,
@@ -483,6 +543,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
 
   const tabs: { id: SettingsTab; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'preferences', label: 'Job Preferences', icon: Briefcase },
+    { id: 'theirstack', label: 'TheirStack Jobs', icon: Compass },
     { id: 'email-sync', label: 'Email Connection', icon: Mail },
     { id: 'filters-ai', label: 'Scan Filters & AI', icon: Sliders },
     { id: 'automation', label: 'Background Jobs', icon: Cpu },
@@ -517,7 +578,7 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
                 {savedNotice}
               </span>
             )}
-            {activeTab !== 'backup' && activeTab !== 'automation' && activeTab !== 'email-sync' && (
+            {activeTab !== 'backup' && activeTab !== 'automation' && activeTab !== 'email-sync' && activeTab !== 'theirstack' && (
               <button
                 type="button"
                 onClick={() => handleSave()}
@@ -563,103 +624,42 @@ export const ProfileSettingsView: React.FC<ProfileSettingsViewProps> = ({
 
       {/* TAB 1: Job Preferences */}
       {activeTab === 'preferences' && (
-        <form onSubmit={handleSave} className="space-y-6">
-          <div className="studio-card rounded-2xl border border-[#e5e3dc] dark:border-slate-800 p-6 space-y-5">
-            <div>
-              <h2 className="text-sm font-bold tracking-tight text-stone-900 dark:text-slate-100 font-display">
-                Job Preferences & Criteria
-              </h2>
-              <p className="text-xs text-stone-500 dark:text-slate-400 mt-0.5">
-                Target criteria used to score job alerts and match incoming applications.
-              </p>
-            </div>
+        <CandidateProfileSection
+          targetTitles={targetTitles}
+          onChangeTargetTitles={setTargetTitles}
+          skills={skills}
+          onChangeSkills={setSkills}
+          keywords={keywords}
+          onChangeKeywords={setKeywords}
+          excluded={excluded}
+          onChangeExcluded={setExcluded}
+          locations={locations}
+          onChangeLocations={setLocations}
+          countries={countries}
+          onChangeCountries={setCountries}
+          seniorityLevels={seniorityLevels}
+          onChangeSeniorityLevels={setSeniorityLevels}
+          workplaceTypes={workplaceTypes}
+          onChangeWorkplaceTypes={setWorkplaceTypes}
+          yearsExperience={yearsExperience}
+          onChangeYearsExperience={setYearsExperience}
+          resumeSummary={resumeSummary}
+          onChangeResumeSummary={setResumeSummary}
+          resumeFilename={resumeFilename}
+          onChangeResumeFilename={setResumeFilename}
+          resumeExtractedAt={resumeExtractedAt}
+          onChangeResumeExtractedAt={setResumeExtractedAt}
+          ghostThresholdDays={ghostThresholdDays}
+          onChangeGhostThresholdDays={setGhostThresholdDays}
+          candidateProfile={candidateProfile}
+          saving={saving}
+          onSubmit={handleSave}
+        />
+      )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-                  Target Job Titles (comma separated)
-                </label>
-                <input
-                  type="text"
-                  value={targetTitles}
-                  onChange={(e) => setTargetTitles(e.target.value)}
-                  placeholder="Backend Engineer, Python Developer, Tech Lead"
-                  className="w-full rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-                  Skills & Keywords
-                </label>
-                <input
-                  type="text"
-                  value={keywords}
-                  onChange={(e) => setKeywords(e.target.value)}
-                  placeholder="Python, SQL, FastAPI, React, Kubernetes"
-                  className="w-full rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-                  Words to Skip / Exclude
-                </label>
-                <input
-                  type="text"
-                  value={excluded}
-                  onChange={(e) => setExcluded(e.target.value)}
-                  placeholder="Intern, Unpaid, Director, Sales"
-                  className="w-full rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-                  Preferred Locations
-                </label>
-                <input
-                  type="text"
-                  value={locations}
-                  onChange={(e) => setLocations(e.target.value)}
-                  placeholder="Remote, Hybrid, New York, San Francisco"
-                  className="w-full rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-                  Ghost / Stale Threshold (days)
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    step={1}
-                    value={ghostThresholdDays}
-                    onChange={(e) => setGhostThresholdDays(e.target.value)}
-                    className="w-28 font-mono-tabular rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-[#182030] text-stone-800 dark:text-slate-200 px-3.5 py-2 text-xs focus:border-[#234aff] focus:ring-1 focus:ring-[#234aff] focus:outline-none"
-                  />
-                  <span className="text-xs text-stone-500 dark:text-slate-400">
-                    days without reply before marking stale / ghosted
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-[#e5e3dc] dark:border-slate-800 flex items-center justify-end">
-              <button
-                type="submit"
-                disabled={saving}
-                className="btn-cobalt inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs disabled:opacity-60 transition-all"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {saving ? 'Saving...' : 'Save Preferences'}
-              </button>
-            </div>
-          </div>
-        </form>
+      {/* TAB 2: TheirStack Jobs */}
+      {activeTab === 'theirstack' && (
+        <TheirStackConfigPanel />
       )}
 
       {/* TAB 2: Email Connection */}

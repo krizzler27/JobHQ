@@ -251,7 +251,7 @@ export const ScanLogView: React.FC<ScanLogViewProps> = ({
                       {CATEGORY_LABEL[em.category] || em.category.replace('_', ' ')}
                     </td>
                     <td className="py-2.5 px-4 text-stone-600 dark:text-slate-400 max-w-[240px] truncate" title={em.sender}>
-                      {em.sender || '—'}
+                      {em.sender || '-'}
                     </td>
                     <td className="py-2.5 px-4 text-stone-900 dark:text-slate-100 font-medium max-w-xl truncate" title={em.subject}>
                       {em.subject || '(No Subject)'}

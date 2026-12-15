@@ -285,7 +285,7 @@ export const ImapConnectionForm: React.FC<ImapFormFieldsProps> = ({
             onChange={(e) => setPassword(e.target.value)}
             placeholder={
               initialStatus?.has_password
-                ? 'Saved — leave blank to keep'
+                ? 'Saved (leave blank to keep)'
                 : 'Paste 16-letter App Password'
             }
             className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#182030] px-3 py-2 text-sm font-mono-tabular text-slate-900 dark:text-slate-100 focus:border-blue-600 focus:outline-none shadow-2xs"

@@ -64,12 +64,82 @@ export interface JobAlert {
 
 export type LlmBackend = 'rules' | 'llama_cpp_python';
 
-export interface ProfileSettings {
+export type SeniorityLevel =
+  | 'intern'
+  | 'junior'
+  | 'mid_level'
+  | 'senior'
+  | 'staff'
+  | 'lead'
+  | 'manager'
+  | 'executive';
+
+export type WorkplaceType = 'remote' | 'hybrid' | 'on_site';
+
+export interface CandidateProfile {
   id: number;
   target_titles: string[];
+  skills: string[];
   keywords: string[];
   excluded_keywords: string[];
+  seniority_levels: SeniorityLevel[];
+  workplace_types: WorkplaceType[];
+  preferred_countries: string[];
   preferred_locations: string[];
+  years_experience: number | null;
+  resume_summary: string;
+  resume_filename: string;
+  resume_extracted_at: string;
+  updated_at: string;
+  ai_available?: boolean;
+}
+
+export interface ResumeExtractDraft {
+  target_titles: string[];
+  skills: string[];
+  keywords: string[];
+  seniority_levels: SeniorityLevel[];
+  workplace_types: WorkplaceType[];
+  preferred_countries: string[];
+  preferred_locations: string[];
+  years_experience: number | null;
+  resume_summary: string;
+}
+
+export interface ResumeExtractResult {
+  filename: string;
+  extracted_at: string;
+  parser_mode: 'rules' | 'llama_cpp_python';
+  ai_used: boolean;
+  ai_available: boolean;
+  char_count: number;
+  draft: ResumeExtractDraft;
+  warnings: string[];
+}
+
+export interface ResumeExtractJobStatus {
+  status: 'idle' | 'running' | 'completed' | 'error';
+  phase:
+    | 'idle'
+    | 'reading_file'
+    | 'extracting_text'
+    | 'parsing_rules'
+    | 'ai_extracting'
+    | 'cancelling'
+    | 'done'
+    | 'error';
+  percent: number;
+  message: string;
+  filename: string;
+  use_ai: boolean;
+  result: ResumeExtractResult | null;
+  error: string;
+  started_at: string;
+  finished_at: string;
+}
+
+export interface ProfileSettings {
+  id: number;
   scan_subject_keywords: string[];
   scan_sender_keywords: string[];
   scan_exclude_keywords: string[];
@@ -390,4 +460,109 @@ export interface UpdatesStatusResponse {
   download_url?: string | null;
   announcements: ReleaseAnnouncement[];
 }
+
+export type DiscoveredJobStatus = 'new' | 'saved' | 'applied' | 'dismissed';
+
+export interface TheirStackConfig {
+  id: number;
+  is_enabled: boolean;
+  has_api_key: boolean;
+  api_key_preview: string;
+  daily_credit_limit: number;
+  max_age_days: number;
+  direct_employer_only: boolean;
+  last_discovered_at: string;
+  credits_remaining: number | null;
+  last_credits_charged: number | null;
+  last_sync_at: string;
+  updated_at: string;
+}
+
+export interface DiscoveredJob {
+  id: number;
+  theirstack_job_id: number;
+  job_title: string;
+  company: string;
+  company_domain: string;
+  location: string;
+  short_location: string;
+  country_code: string;
+  workplace_type: string;
+  seniority: string;
+  employment_statuses: string[];
+  easy_apply: boolean;
+  job_url: string;
+  source_url: string;
+  date_posted: string;
+  discovered_at: string;
+  technologies: string[];
+  relevance_score: number;
+  relevance_reason: string;
+  status: DiscoveredJobStatus;
+  application_id: number | null;
+  created_at: string;
+}
+
+export interface DiscoveredJobCounts {
+  new: number;
+  saved: number;
+  applied: number;
+  dismissed: number;
+  all: number;
+}
+
+export interface TheirStackListResponse {
+  jobs: DiscoveredJob[];
+  counts: DiscoveredJobCounts;
+  config: TheirStackConfig;
+}
+
+export interface TheirStackBalanceResult {
+  credits_remaining: number | null;
+  plan_name: string;
+  config: TheirStackConfig;
+}
+
+export interface TheirStackPreviewResult {
+  matching_count: number;
+  recommended_fetch: number;
+  credits_remaining: number | null;
+  daily_credit_limit: number;
+}
+
+export interface TheirStackFetchResult {
+  skipped: boolean;
+  reason?: string;
+  fetched: number;
+  inserted: number;
+  duplicates_skipped: number;
+  credits_charged: number | null;
+  credits_remaining: number | null;
+  jobs?: DiscoveredJob[];
+  config: TheirStackConfig;
+}
+
+export interface TheirStackConvertResult {
+  already_tracked: boolean;
+  job: DiscoveredJob;
+  application: Application;
+}
+
+export interface PlaybookArticle {
+  slug: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  content: string;
+  action_tab: string;
+  action_label: string;
+  read_minutes: number;
+  is_pinned: boolean;
+  sort_order: number;
+}
+
+export interface PlaybookListResponse {
+  articles: PlaybookArticle[];
+}
+
 

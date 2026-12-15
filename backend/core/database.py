@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 from backend.core.config import config
 from backend.core.constants import VALID_LLM_BACKENDS
-from backend.core.models import Base, ImapConfig, ProfileSettings, now_iso
+from backend.core.models import Base, CandidateProfile, ImapConfig, ProfileSettings, TheirStackConfig, now_iso
 
 
 class DatabaseManager:
@@ -71,6 +71,10 @@ class DatabaseManager:
                 )
             if not session.get(ImapConfig, 1):
                 session.add(ImapConfig(id=1, updated_at=now_iso()))
+            if not session.get(CandidateProfile, 1):
+                session.add(CandidateProfile(id=1, updated_at=now_iso()))
+            if not session.get(TheirStackConfig, 1):
+                session.add(TheirStackConfig(id=1, updated_at=now_iso()))
         self._schema_initialized = True
 
     def _ensure_file_ready(self) -> None:

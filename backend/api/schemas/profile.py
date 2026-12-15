@@ -4,10 +4,6 @@ from pydantic import BaseModel
 
 
 class ProfilePayload(BaseModel):
-    target_titles: list[str] | None = None
-    keywords: list[str] | None = None
-    excluded_keywords: list[str] | None = None
-    preferred_locations: list[str] | None = None
     scan_subject_keywords: list[str] | None = None
     scan_sender_keywords: list[str] | None = None
     scan_exclude_keywords: list[str] | None = None

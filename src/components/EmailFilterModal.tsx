@@ -251,7 +251,7 @@ export const EmailFilterModal: React.FC<EmailFilterModalProps> = ({
                   </div>
                 ) : (
                   <div className="pt-1 text-[11px] text-slate-500">
-                    No raw sender address stored for this item — add any keyword or domain below.
+                    No raw sender address stored for this item. Add any keyword or domain below.
                   </div>
                 )}
                 {ctx?.subject && (

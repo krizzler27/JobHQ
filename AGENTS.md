@@ -13,6 +13,8 @@ This document records the core architectural principles, design standards, and c
   - `Logo Light No BG.png`: Combined mark and wordmark.
 - **Tone & Voice**: Editorial, calm, high-density, and utilitarian.
   - Zero corporate fluff or generic AI marketing jargon (avoid phrasing like "AI-powered insights engine" or "pipeline progression tracker").
+  - **Plain, High-Level Copy**: Write all UI labels, helper text, toasts, and Playbook guides clearly for both technical and non-technical users. Never expose internal API parameter names, database/cache mechanics, or developer jargon (avoid terms like `job_title_or`, `cursor`, `deduplication cache`, `Bearer`, `ISO-2`, or `built-in parser`).
+  - **No Em-Dashes (`—`)**: Never use em-dashes (`—`) in frontend UI copy, labels, toasts, or Playbook guides. Use commas, colons, parentheses, or standard hyphens (`-`) instead.
   - Use clear, professional English: *"Applications & Activity: Breakdown by stage and your daily pace."*
   - Format metrics, counters, and dates with tabular figures (`font-mono-tabular`).
 
@@ -34,6 +36,7 @@ JobHQ uses a tactile, editorial aesthetic built on warm neutral surfaces and hig
 - **Desktop Density**: Prioritize dense, scannable layouts with pinned sidebars and tabbed/card views that eliminate excessive vertical scrolling.
 - **Immediate User Feedback**: Every user mutation (saving settings, moving cards, dismissing alerts, trigger actions) must emit immediate feedback via toast notifications (`useToast()`).
 - **Progress Tracking**: Long-running asynchronous tasks (e.g. email ingestion, backups) must compute deterministic, strictly monotonic progress (never jump backwards or reset between phases).
+- **Low-Noise Controls & Numeric Inputs**: Keep field labels and subtitles concise without redundant formatting hints. Numeric inputs must use string-backed editing state (validating/clamping on blur or submit) so clearing a field does not snap to `0` while typing.
 
 ---
 

@@ -218,6 +218,7 @@ async function startServer() {
     next();
   });
 
+  app.use('/api', express.raw({ type: 'multipart/form-data', limit: '10mb' }));
   app.use(express.json({ limit: '2mb' }));
 
   app.all('/api/*', async (req, res) => {
@@ -229,10 +230,20 @@ async function startServer() {
       }
 
       const hasBody = !['GET', 'HEAD'].includes(req.method.toUpperCase());
+      let forwardBody: BodyInit | undefined;
+      if (hasBody) {
+        if (Buffer.isBuffer(req.body)) {
+          forwardBody = new Uint8Array(req.body);
+          headers['Content-Length'] = String(req.body.byteLength);
+        } else {
+          forwardBody = JSON.stringify(req.body ?? {});
+        }
+      }
+
       const upstream = await fetch(targetUrl, {
         method: req.method,
         headers,
-        body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+        body: forwardBody,
       });
 
       const contentType = upstream.headers.get('content-type') || 'application/json';

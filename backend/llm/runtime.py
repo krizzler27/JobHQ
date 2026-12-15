@@ -4,6 +4,7 @@ import gc
 import logging
 import os
 import threading
+import time
 from typing import Protocol
 
 from backend.llm.downloader import list_downloaded_models, resolve_model_path
@@ -60,16 +61,22 @@ class LlamaCppPythonAdapter:
         from llama_cpp import Llama  # type: ignore
 
         logger.info(
-            "[llm] Loading GGUF model '%s' (n_ctx=1024, threads=%d)...",
+            "[llm] Loading GGUF model '%s' (n_ctx=2048, threads=%d)...",
             os.path.basename(self.model_path),
             self.threads,
         )
+        load_t0 = time.monotonic()
         llm = Llama(
             model_path=self.model_path,
-            n_ctx=1024,
+            n_ctx=2048,
             n_threads=self.threads,
             n_gpu_layers=0,
             verbose=False,
+        )
+        logger.info(
+            "[llm] Loaded GGUF model '%s' in %.2fs.",
+            os.path.basename(self.model_path),
+            time.monotonic() - load_t0,
         )
         LlamaCppPythonAdapter._cached_instance = llm
         LlamaCppPythonAdapter._cached_path = self.model_path
@@ -117,6 +124,93 @@ class LlamaCppPythonAdapter:
             return extract_json_object(content)
         except Exception as exc:
             logger.warning("[llm] Parse error for '%s': %s", subject[:60], exc)
+            return None
+
+    def extract_resume_profile(
+        self,
+        resume_text: str,
+        progress_cb=None,
+        cancel_event=None,
+    ) -> dict | None:
+        t0 = time.monotonic()
+        try:
+            logger.info(
+                "[llm] Starting local AI resume extraction (model=%s, input_chars=%d)...",
+                os.path.basename(self.model_path),
+                len(resume_text),
+            )
+            with LlamaCppPythonAdapter._lock:
+                llm = self._get_llm()
+                if llm is None:
+                    logger.warning("[llm] Resume extraction skipped: model file unavailable.")
+                    return None
+                if cancel_event is not None and cancel_event.is_set():
+                    logger.info("[llm] Resume extraction cancelled before inference.")
+                    return None
+                messages = SlmPromptBuilder.build_resume_extraction_messages(resume_text)
+                logger.info(
+                    "[llm] Evaluating prompt and streaming JSON response (max_tokens=512)..."
+                )
+                if progress_cb:
+                    progress_cb(
+                        {
+                            "phase": "ai_extracting",
+                            "percent": 35,
+                            "message": "Analyzing your experience with AI...",
+                        }
+                    )
+                chunks: list[str] = []
+                token_count = 0
+                stream = llm.create_chat_completion(
+                    messages=messages,
+                    temperature=0.05,
+                    max_tokens=512,
+                    stream=True,
+                    response_format={"type": "json_object"},
+                )
+                for part in stream:
+                    if cancel_event is not None and cancel_event.is_set():
+                        logger.info("[llm] Resume extraction cancelled at %d tokens.", token_count)
+                        return None
+                    delta = part.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                    if delta:
+                        chunks.append(delta)
+                        token_count += 1
+                        if token_count == 1 or token_count % 20 == 0:
+                            if token_count == 1 or token_count % 30 == 0:
+                                logger.info(
+                                    "[llm] Generated %d token(s) (%.1fs elapsed)...",
+                                    token_count,
+                                    time.monotonic() - t0,
+                                )
+                            if progress_cb:
+                                pct = min(96, 40 + int((token_count / 320) * 56))
+                                if pct < 60:
+                                    step_msg = "Reading roles and experience..."
+                                elif pct < 80:
+                                    step_msg = "Extracting skills and tech stack..."
+                                else:
+                                    step_msg = "Finalizing profile summary..."
+                                progress_cb(
+                                    {
+                                        "phase": "ai_extracting",
+                                        "percent": pct,
+                                        "message": step_msg,
+                                    }
+                                )
+            content = "".join(chunks)
+            parsed = extract_json_object(content)
+            if not parsed and content.strip():
+                logger.warning("[llm] Unparseable AI JSON snippet: %s", content.strip()[:200])
+            logger.info(
+                "[llm] Local AI resume extraction finished in %.2fs (tokens=%d, parsed=%s).",
+                time.monotonic() - t0,
+                token_count,
+                bool(parsed),
+            )
+            return parsed
+        except Exception as exc:
+            logger.warning("[llm] Resume extraction error after %.2fs: %s", time.monotonic() - t0, exc)
             return None
 
 

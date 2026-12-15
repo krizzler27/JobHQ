@@ -571,16 +571,16 @@ export const ApplicationsTableView: React.FC<ApplicationsTableViewProps> = ({
                           </select>
                         </td>
                         <td className="py-3 px-4 text-xs text-[#58554d] dark:text-slate-400 font-medium">
-                          {app.source_platform || '—'}
+                          {app.source_platform || '-'}
                         </td>
                         <td className="py-3 px-4 text-xs text-[#58554d] dark:text-slate-400 font-medium">
-                          {app.location || '—'}
+                          {app.location || '-'}
                         </td>
                         <td className="py-3 px-4 font-mono-tabular text-xs text-[#58554d] dark:text-slate-400 font-medium">
-                          {app.applied_date || '—'}
+                          {app.applied_date || '-'}
                         </td>
                         <td className="py-3 px-4 font-mono-tabular text-xs text-[#58554d] dark:text-slate-400 font-medium">
-                          <div>{app.last_update_date || '—'}</div>
+                          <div>{app.last_update_date || '-'}</div>
                           {stale && (
                             <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
                               {daysOld}d+ stale

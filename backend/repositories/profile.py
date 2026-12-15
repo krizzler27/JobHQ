@@ -33,10 +33,6 @@ class ProfileRepository:
     def update(self, payload: dict) -> ProfileSettings:
         profile = self.get_or_create()
         for key in (
-            "target_titles",
-            "keywords",
-            "excluded_keywords",
-            "preferred_locations",
             "scan_subject_keywords",
             "scan_sender_keywords",
             "scan_exclude_keywords",

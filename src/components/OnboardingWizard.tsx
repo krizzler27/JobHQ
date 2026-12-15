@@ -1,15 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Clock, Cpu, Filter, Mail, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { api } from '../api';
-import type { ImapStatus, LlmBackend, ProfileSettings } from '../types';
+import type {
+  CandidateProfile,
+  ImapStatus,
+  LlmBackend,
+  ProfileSettings,
+  ResumeExtractResult,
+  SeniorityLevel,
+  WorkplaceType,
+} from '../types';
+import {
+  mergeUniqueStrings,
+  SENIORITY_OPTIONS,
+  WORKPLACE_OPTIONS,
+} from './CandidateProfileSection';
 import { EmailReaderPanel } from './EmailReaderPanel';
 import { ImapConnectionForm, type ImapDraft } from './ImapModal';
 import { AutoSyncScheduleEditor, FilterKeywordEditor } from './ProfileSettingsView';
+import { ResumeImportPanel } from './ResumeImportPanel';
 
 interface OnboardingWizardProps {
   open: boolean;
   imapStatus: ImapStatus | null;
   profile: ProfileSettings | null;
+  candidateProfile?: CandidateProfile | null;
   onFinish: () => Promise<void>;
   onSkip: () => Promise<void>;
 }
@@ -24,6 +39,7 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   open,
   imapStatus,
   profile,
+  candidateProfile,
   onFinish,
   onSkip,
 }) => {
@@ -31,8 +47,17 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
   const [currentImapStatus, setCurrentImapStatus] = useState<ImapStatus | null>(imapStatus);
   const [imapDraft, setImapDraft] = useState<ImapDraft | undefined>(undefined);
   const [targetTitles, setTargetTitles] = useState('');
+  const [skills, setSkills] = useState('');
   const [keywords, setKeywords] = useState('');
   const [excluded, setExcluded] = useState('');
+  const [locations, setLocations] = useState('');
+  const [countries, setCountries] = useState('');
+  const [seniorityLevels, setSeniorityLevels] = useState<SeniorityLevel[]>([]);
+  const [workplaceTypes, setWorkplaceTypes] = useState<WorkplaceType[]>([]);
+  const [yearsExperience, setYearsExperience] = useState('');
+  const [resumeSummary, setResumeSummary] = useState('');
+  const [resumeFilename, setResumeFilename] = useState('');
+  const [resumeExtractedAt, setResumeExtractedAt] = useState('');
   const [llmBackend, setLlmBackend] = useState<LlmBackend>('rules');
   const [llmModelPath, setLlmModelPath] = useState('');
   const [scanSubjectKeywords, setScanSubjectKeywords] = useState<string[]>([]);
@@ -53,9 +78,26 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
   useEffect(() => {
     if (!open || !profile) return;
-    setTargetTitles((profile.target_titles || []).join(', '));
-    setKeywords((profile.keywords || []).join(', '));
-    setExcluded((profile.excluded_keywords || []).join(', '));
+    setTargetTitles((candidateProfile?.target_titles || []).join(', '));
+    setSkills((candidateProfile?.skills || []).join(', '));
+    setKeywords((candidateProfile?.keywords || []).join(', '));
+    setExcluded((candidateProfile?.excluded_keywords || []).join(', '));
+    setLocations((candidateProfile?.preferred_locations || []).join(', '));
+    setCountries((candidateProfile?.preferred_countries || []).join(', '));
+    setSeniorityLevels(
+      Array.isArray(candidateProfile?.seniority_levels) ? candidateProfile.seniority_levels : [],
+    );
+    setWorkplaceTypes(
+      Array.isArray(candidateProfile?.workplace_types) ? candidateProfile.workplace_types : [],
+    );
+    setYearsExperience(
+      candidateProfile?.years_experience !== null && candidateProfile?.years_experience !== undefined
+        ? String(candidateProfile.years_experience)
+        : '',
+    );
+    setResumeSummary(candidateProfile?.resume_summary || '');
+    setResumeFilename(candidateProfile?.resume_filename || '');
+    setResumeExtractedAt(candidateProfile?.resume_extracted_at || '');
     setLlmBackend(profile.llm_backend || 'rules');
     setLlmModelPath(profile.llm_model_path || '');
     setScanSubjectKeywords(
@@ -75,15 +117,69 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
   if (!open) return null;
 
+  const buildCandidatePayload = (): Partial<CandidateProfile> => {
+    const parsedYears = yearsExperience.trim() ? Number.parseInt(yearsExperience.trim(), 10) : null;
+    return {
+      target_titles: parseList(targetTitles),
+      skills: parseList(skills),
+      keywords: parseList(keywords),
+      excluded_keywords: parseList(excluded),
+      preferred_locations: parseList(locations),
+      preferred_countries: parseList(countries).map((c) => c.toUpperCase()),
+      seniority_levels: seniorityLevels,
+      workplace_types: workplaceTypes,
+      years_experience: Number.isInteger(parsedYears) ? parsedYears : null,
+      resume_summary: resumeSummary.trim(),
+      resume_filename: resumeFilename.trim(),
+      resume_extracted_at: resumeExtractedAt.trim(),
+    };
+  };
+
+  const handleApplyResumeDraft = (result: ResumeExtractResult, mode: 'merge' | 'replace') => {
+    const d = result.draft;
+    if (mode === 'replace') {
+      setTargetTitles(d.target_titles.join(', '));
+      setSkills(d.skills.join(', '));
+      setKeywords(d.keywords.join(', '));
+      setLocations(d.preferred_locations.join(', '));
+      setCountries(d.preferred_countries.join(', '));
+      setSeniorityLevels(d.seniority_levels);
+      setWorkplaceTypes(d.workplace_types);
+      setYearsExperience(d.years_experience !== null ? String(d.years_experience) : '');
+      setResumeSummary(d.resume_summary || '');
+    } else {
+      setTargetTitles(mergeUniqueStrings(parseList(targetTitles), d.target_titles).join(', '));
+      setSkills(mergeUniqueStrings(parseList(skills), d.skills).join(', '));
+      setKeywords(mergeUniqueStrings(parseList(keywords), d.keywords).join(', '));
+      setLocations(mergeUniqueStrings(parseList(locations), d.preferred_locations).join(', '));
+      setCountries(
+        mergeUniqueStrings(
+          parseList(countries).map((c) => c.toUpperCase()),
+          d.preferred_countries,
+        ).join(', '),
+      );
+      setSeniorityLevels(
+        Array.from(new Set([...seniorityLevels, ...d.seniority_levels])) as SeniorityLevel[],
+      );
+      setWorkplaceTypes(
+        Array.from(new Set([...workplaceTypes, ...d.workplace_types])) as WorkplaceType[],
+      );
+      if (!yearsExperience.trim() && d.years_experience !== null) {
+        setYearsExperience(String(d.years_experience));
+      }
+      if (!resumeSummary.trim() && d.resume_summary) {
+        setResumeSummary(d.resume_summary);
+      }
+    }
+    setResumeFilename(result.filename);
+    setResumeExtractedAt(result.extracted_at);
+  };
+
   const handleSaveRoleStep = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.updateProfile({
-        target_titles: parseList(targetTitles),
-        keywords: parseList(keywords),
-        excluded_keywords: parseList(excluded),
-      });
+      await api.updateCandidateProfile(buildCandidatePayload());
       setStep(3);
     } finally {
       setSaving(false);
@@ -136,20 +232,20 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
     setSaving(true);
     setSaveError('');
     try {
-      await api.updateProfile({
-        target_titles: parseList(targetTitles),
-        keywords: parseList(keywords),
-        excluded_keywords: parseList(excluded),
-        llm_backend: llmBackend,
-        llm_model_path: llmModelPath,
-        scan_subject_keywords: scanSubjectKeywords,
-        scan_sender_keywords: scanSenderKeywords,
-        scan_exclude_keywords: scanExcludeKeywords,
-        auto_sync_enabled: autoSyncEnabled,
-        auto_sync_cron: autoSyncCron.trim(),
-        auto_sync_days: autoSyncDays,
-        onboarding_completed: true,
-      });
+      await Promise.all([
+        api.updateCandidateProfile(buildCandidatePayload()),
+        api.updateProfile({
+          llm_backend: llmBackend,
+          llm_model_path: llmModelPath,
+          scan_subject_keywords: scanSubjectKeywords,
+          scan_sender_keywords: scanSenderKeywords,
+          scan_exclude_keywords: scanExcludeKeywords,
+          auto_sync_enabled: autoSyncEnabled,
+          auto_sync_cron: autoSyncCron.trim(),
+          auto_sync_days: autoSyncDays,
+          onboarding_completed: true,
+        }),
+      ]);
       await onFinish();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Could not save setup settings.');
@@ -241,38 +337,60 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
 
           {step === 2 && (
             <form onSubmit={handleSaveRoleStep} className="space-y-4">
-              <p className="text-xs text-slate-600">
-                Add the job titles you are looking for so job alerts from LinkedIn, Indeed, or other apps are ranked for you.
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Upload your resume to auto-fill your profile, or set your target roles, skills, seniority, and locations manually.
               </p>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Target Job Titles (separated by commas)
-                </label>
-                <input
-                  type="text"
-                  value={targetTitles}
-                  onChange={(e) => setTargetTitles(e.target.value)}
-                  placeholder="Backend Engineer, Python Developer, Full Stack Engineer"
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-                />
+              <ResumeImportPanel
+                aiAvailable={Boolean(candidateProfile?.ai_available)}
+                resumeFilename={resumeFilename}
+                resumeExtractedAt={resumeExtractedAt}
+                compact
+                onApplyDraft={handleApplyResumeDraft}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Target Job Titles (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={targetTitles}
+                    onChange={(e) => setTargetTitles(e.target.value)}
+                    placeholder="Backend Engineer, Python Developer"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Skills &amp; Tech Stack
+                  </label>
+                  <input
+                    type="text"
+                    value={skills}
+                    onChange={(e) => setSkills(e.target.value)}
+                    placeholder="Python, FastAPI, PostgreSQL, React"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Skills &amp; Keywords
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Extra Keywords
                   </label>
                   <input
                     type="text"
                     value={keywords}
                     onChange={(e) => setKeywords(e.target.value)}
-                    placeholder="Python, SQL, FastAPI, React"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                    placeholder="REST API, Microservices"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Words to Skip
                   </label>
                   <input
@@ -280,8 +398,112 @@ export const OnboardingWizard: React.FC<OnboardingWizardProps> = ({
                     value={excluded}
                     onChange={(e) => setExcluded(e.target.value)}
                     placeholder="Intern, Sales, PHP"
-                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Preferred Locations
+                  </label>
+                  <input
+                    type="text"
+                    value={locations}
+                    onChange={(e) => setLocations(e.target.value)}
+                    placeholder="Bengaluru, Remote"
+                    className="w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Countries (ISO-2)
+                  </label>
+                  <input
+                    type="text"
+                    value={countries}
+                    onChange={(e) => setCountries(e.target.value)}
+                    placeholder="IN, US"
+                    className="w-full font-mono-tabular rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Years Experience
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={60}
+                    value={yearsExperience}
+                    onChange={(e) => setYearsExperience(e.target.value)}
+                    placeholder="e.g. 4"
+                    className="w-full font-mono-tabular rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#182030] text-slate-900 dark:text-slate-100 px-3 py-2 text-xs focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Seniority
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {SENIORITY_OPTIONS.slice(0, 6).map((opt) => {
+                      const active = seniorityLevels.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setSeniorityLevels(
+                              active
+                                ? seniorityLevels.filter((x) => x !== opt.id)
+                                : [...seniorityLevels, opt.id],
+                            )
+                          }
+                          className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                            active
+                              ? 'bg-[#234aff] border-[#234aff] text-white font-semibold'
+                              : 'bg-white dark:bg-[#182030] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    Workplace Type
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {WORKPLACE_OPTIONS.map((opt) => {
+                      const active = workplaceTypes.includes(opt.id);
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setWorkplaceTypes(
+                              active
+                                ? workplaceTypes.filter((x) => x !== opt.id)
+                                : [...workplaceTypes, opt.id],
+                            )
+                          }
+                          className={`px-2 py-1 text-[11px] rounded-md border transition-colors ${
+                            active
+                              ? 'bg-[#234aff] border-[#234aff] text-white font-semibold'
+                              : 'bg-white dark:bg-[#182030] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

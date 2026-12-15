@@ -1,7 +1,5 @@
 """Pure-Python 5-field standard Unix cron parser, validator, and next-run calculator."""
 
-from __future__ import annotations
-
 from datetime import datetime, timedelta
 
 MONTH_ALIASES = {

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from backend.api.deps import get_app_context, get_db, AppContext
 from backend.repositories.worker_state import WorkerStateRepository
 from backend.services.job_hq_lifecycle import JobHQLifecycleService
+from backend.services.theirstack_jobs import TheirStackJobService
 
 router = APIRouter(prefix="/api/workers", tags=["workers"])
 
@@ -153,6 +154,21 @@ WORKER_METADATA: dict[str, dict[str, Any]] = {
             {"label": "Every 7 days", "minutes": 10080},
         ],
     },
+    "theirstack_job_sync": {
+        "title": "TheirStack Job Discovery",
+        "category": "Synchronization",
+        "description": "Optionally fetches matching jobs from TheirStack on a schedule using your Candidate Profile and daily credit limit.",
+        "default_interval_minutes": 1440,
+        "default_enabled": False,
+        "unit": "hours",
+        "interval_options": [
+            {"label": "Every 6 hours", "minutes": 360},
+            {"label": "Every 12 hours", "minutes": 720},
+            {"label": "Every 24 hours", "minutes": 1440},
+            {"label": "Every 48 hours", "minutes": 2880},
+            {"label": "Every 7 days", "minutes": 10080},
+        ],
+    },
 }
 
 
@@ -171,7 +187,7 @@ def list_workers(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
         state = repo.get_or_create(
             name=name,
             default_interval_minutes=meta["default_interval_minutes"],
-            default_enabled=True,
+            default_enabled=bool(meta.get("default_enabled", True)),
             default_threshold_days=meta.get("default_threshold_days"),
         )
         row = state.to_dict()
@@ -272,6 +288,16 @@ def trigger_worker_now(
                 details = f"Update available: v{status.get('latest_version')}"
             else:
                 details = f"Up to date (v{status.get('current_version')})."
+        elif name == "theirstack_job_sync":
+            res = TheirStackJobService(ctx.db).fetch_jobs(require_enabled=True)
+            if res.get("skipped"):
+                details = str(res.get("reason") or "TheirStack integration is disabled.")
+            else:
+                details = (
+                    f"Fetched {res.get('fetched', 0)} job(s), "
+                    f"added {res.get('inserted', 0)} new, "
+                    f"skipped {res.get('duplicates_skipped', 0)} duplicate(s)."
+                )
 
         duration = round(time.perf_counter() - start_time, 2)
         state = repo.record_success(name, duration)

@@ -23,6 +23,7 @@ def get_default_workers(db: "DatabaseManager", sync_jobs: "SyncJobManager") -> L
     from backend.workers.email_job_sync import EmailJobSyncWorker
     from backend.workers.interview_lifecycle import InterviewLifecycleWorker
     from backend.workers.release_check import ReleaseCheckWorker
+    from backend.workers.theirstack_job_sync import TheirStackJobSyncWorker
 
     return [
         EmailJobSyncWorker(db=db, sync_jobs=sync_jobs),
@@ -33,4 +34,5 @@ def get_default_workers(db: "DatabaseManager", sync_jobs: "SyncJobManager") -> L
         AutoBackupWorker(db=db),
         DbMaintenanceWorker(db=db),
         ReleaseCheckWorker(db=db),
+        TheirStackJobSyncWorker(db=db),
     ]

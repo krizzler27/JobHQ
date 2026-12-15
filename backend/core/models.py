@@ -89,10 +89,6 @@ class ProfileSettings(Base, SerializerMixin):
     __tablename__ = "profile_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    target_titles: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    excluded_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    preferred_locations: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     scan_subject_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="")
     scan_sender_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="")
     scan_exclude_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
@@ -112,17 +108,10 @@ class ProfileSettings(Base, SerializerMixin):
 
     def to_dict(self) -> dict[str, Any]:
         data = super().to_dict()
-        for key in (
-            "target_titles",
-            "keywords",
-            "excluded_keywords",
-            "preferred_locations",
-            "scan_exclude_keywords",
-        ):
-            try:
-                data[key] = json.loads(data[key] or "[]")
-            except Exception:
-                data[key] = []
+        try:
+            data["scan_exclude_keywords"] = json.loads(data["scan_exclude_keywords"] or "[]")
+        except Exception:
+            data["scan_exclude_keywords"] = []
 
         for key, fallback in (
             ("scan_subject_keywords", DEFAULT_SCAN_SUBJECT_KEYWORDS),
@@ -155,6 +144,50 @@ class ProfileSettings(Base, SerializerMixin):
             data["llm_backend"] = "rules"
         data.pop("llm_endpoint", None)
         data.pop("llm_threads", None)
+        return data
+
+
+class CandidateProfile(Base, SerializerMixin):
+    __tablename__ = "candidate_profiles"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    target_titles: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    skills: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    excluded_keywords: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    seniority_levels: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    workplace_types: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    preferred_countries: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    preferred_locations: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    years_experience: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    resume_summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    resume_filename: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    resume_extracted_at: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(32), nullable=False, default=now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        for key in (
+            "target_titles",
+            "skills",
+            "keywords",
+            "excluded_keywords",
+            "seniority_levels",
+            "workplace_types",
+            "preferred_countries",
+            "preferred_locations",
+        ):
+            try:
+                parsed = json.loads(data[key] or "[]")
+                data[key] = parsed if isinstance(parsed, list) else []
+            except Exception:
+                data[key] = []
+        raw_years = data.get("years_experience")
+        if raw_years is not None:
+            try:
+                data["years_experience"] = max(0, min(int(raw_years), 60))
+            except (TypeError, ValueError):
+                data["years_experience"] = None
         return data
 
 
@@ -240,3 +273,78 @@ class Announcement(Base, SerializerMixin):
             "dismissed": bool(self.dismissed),
             "dismissed_at": self.dismissed_at.isoformat() if self.dismissed_at else None,
         }
+
+
+class TheirStackConfig(Base, SerializerMixin):
+    __tablename__ = "theirstack_configs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    api_key_encrypted: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    daily_credit_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    max_age_days: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    direct_employer_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_discovered_at: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    seen_job_ids: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    credits_remaining: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    last_credits_charged: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    last_sync_at: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(32), nullable=False, default=now_iso)
+
+    def to_masked_dict(self, api_key_preview: str = "") -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "is_enabled": bool(self.is_enabled),
+            "has_api_key": bool(self.api_key_encrypted),
+            "api_key_preview": api_key_preview,
+            "daily_credit_limit": int(self.daily_credit_limit or 10),
+            "max_age_days": int(self.max_age_days or 5),
+            "direct_employer_only": bool(self.direct_employer_only),
+            "last_discovered_at": self.last_discovered_at or "",
+            "credits_remaining": self.credits_remaining,
+            "last_credits_charged": self.last_credits_charged,
+            "last_sync_at": self.last_sync_at or "",
+            "updated_at": self.updated_at or "",
+        }
+
+
+class DiscoveredJob(Base, SerializerMixin):
+    __tablename__ = "discovered_jobs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    theirstack_job_id: Mapped[int] = mapped_column(Integer, nullable=False, unique=True, index=True)
+    job_title: Mapped[str] = mapped_column(String(255), nullable=False)
+    company: Mapped[str] = mapped_column(String(255), nullable=False)
+    company_domain: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    location: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    short_location: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    country_code: Mapped[str] = mapped_column(String(8), nullable=False, default="")
+    workplace_type: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    seniority: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    employment_statuses: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    easy_apply: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    job_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source_url: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    date_posted: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    discovered_at: Mapped[str] = mapped_column(String(40), nullable=False, default="", index=True)
+    technologies: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    relevance_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0, index=True)
+    relevance_reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="new", index=True)
+    application_id: Mapped[int | None] = mapped_column(Integer, nullable=True, default=None)
+    created_at: Mapped[str] = mapped_column(String(32), nullable=False, default=now_iso)
+
+    def to_dict(self) -> dict[str, Any]:
+        data = super().to_dict()
+        for field in ("employment_statuses", "technologies"):
+            raw = data.get(field)
+            if isinstance(raw, str):
+                try:
+                    parsed = json.loads(raw)
+                    data[field] = parsed if isinstance(parsed, list) else []
+                except (ValueError, TypeError):
+                    data[field] = []
+            elif not isinstance(raw, list):
+                data[field] = []
+        data["easy_apply"] = bool(data.get("easy_apply"))
+        return data

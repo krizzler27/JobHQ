@@ -16,6 +16,14 @@ def score_job_title(
 
     target_titles = [str(x).strip() for x in profile.get("target_titles", []) if str(x).strip()]
     keywords = [str(x).strip() for x in profile.get("keywords", []) if str(x).strip()]
+    skills = [str(x).strip() for x in profile.get("skills", []) if str(x).strip()]
+    combined_terms: list[str] = []
+    seen_terms: set[str] = set()
+    for term in [*keywords, *skills]:
+        low = term.lower()
+        if low not in seen_terms:
+            seen_terms.add(low)
+            combined_terms.append(term)
 
     score = 30
     reasons: list[str] = []
@@ -42,7 +50,7 @@ def score_job_title(
         score += 32
         reasons.append(f'Partial match for target role "{best_target_name}"')
 
-    matched_kw = [kw for kw in keywords if kw.lower() in title_low]
+    matched_kw = [kw for kw in combined_terms if kw.lower() in title_low]
     if matched_kw:
         score += min(25, len(matched_kw) * 12)
         reasons.append(f'Matches keyword {", ".join(matched_kw[:3])}')
@@ -62,7 +70,7 @@ def score_job_title(
         score += 20
         reasons.append(f'Similar to your application "{best_app_role}"')
 
-    if not target_titles and not keywords and not past_apps:
+    if not target_titles and not combined_terms and not past_apps:
         score = 62
         reasons.append("Parsed from alert digest (set Target Roles to refine score)")
     elif not reasons:

@@ -35,11 +35,14 @@ import type { EmailFilterTarget } from './components/EmailFilterModal';
 import { ImapModal } from './components/ImapModal';
 import { InterviewsView } from './components/InterviewsView';
 import { JobAlertsView } from './components/JobAlertsView';
+import { JobsDiscoveryView } from './components/JobsDiscoveryView';
 import { KanbanBoard } from './components/KanbanBoard';
 import { MoveAlertModal } from './components/MoveAlertModal';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { OverviewView } from './components/OverviewView';
+import { PlaybookView } from './components/PlaybookView';
 import { ProfileSettingsView } from './components/ProfileSettingsView';
+import type { SettingsTab } from './components/ProfileSettingsView';
 import { ReleaseNotificationBanner } from './components/ReleaseNotificationBanner.tsx';
 import { ScanLogView } from './components/ScanLogView';
 import { StatsView } from './components/StatsView';
@@ -48,6 +51,7 @@ import { openExternalUrl } from './utils/externalLink';
 import type {
   Application,
   ApplicationStatus,
+  CandidateProfile,
   DashboardSummary,
   DuplicateMatch,
   Interview,
@@ -133,6 +137,8 @@ const calculateSyncProgress = (syncJob: SyncJobStatus) => {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('preferences');
+  const [discoveredJobsCount, setDiscoveredJobsCount] = useState<number>(0);
   const [appViewMode, setAppViewMode] = useState<'kanban' | 'table'>('kanban');
   const [appStatusFilter, setAppStatusFilter] = useState<'all' | ApplicationStatus>('all');
   const [appStaleOnly, setAppStaleOnly] = useState(false);
@@ -175,6 +181,7 @@ export default function App() {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [alerts, setAlerts] = useState<JobAlert[]>([]);
   const [profile, setProfile] = useState<ProfileSettings | null>(null);
+  const [candidateProfile, setCandidateProfile] = useState<CandidateProfile | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [syncJob, setSyncJob] = useState<SyncJobStatus | null>(null);
@@ -229,18 +236,20 @@ export default function App() {
 
   const loadAllData = useCallback(async (retryCount = 0) => {
     try {
-      const [dashRes, statsRes, ivRes, alertRes, profRes] = await Promise.all([
+      const [dashRes, statsRes, ivRes, alertRes, profRes, candRes] = await Promise.all([
         api.getDashboard(),
         api.getStats('all'),
         api.listInterviews('all'),
         api.listAlerts({ status: 'all' }),
         api.getProfile(),
+        api.getCandidateProfile(),
       ]);
       setDashboard(dashRes);
       setOverviewStats(statsRes);
       setInterviews(ivRes.interviews);
       setAlerts(alertRes.alerts);
       setProfile(profRes);
+      setCandidateProfile(candRes);
       setStatsRefreshKey((k) => k + 1);
 
       if (!onboardingChecked) {
@@ -842,6 +851,11 @@ export default function App() {
     await loadAllData();
   };
 
+  const handleSaveCandidateProfile = async (updates: Partial<CandidateProfile>) => {
+    const saved = await api.updateCandidateProfile(updates);
+    setCandidateProfile(saved);
+  };
+
   const handleDisconnectImap = async () => {
     await api.disconnectImap();
     await loadAllData();
@@ -917,7 +931,12 @@ export default function App() {
     });
   };
 
-  const activeNavTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Overview';
+  const activeNavTitle =
+    activeTab === 'playbook'
+      ? 'Playbook'
+      : activeTab === 'profile'
+        ? 'Settings'
+        : NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Overview';
   const imap = dashboard?.imap;
 
   return (
@@ -928,9 +947,15 @@ export default function App() {
           sidebarOpen={sidebarOpen}
           onToggleSidebar={toggleSidebar}
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={(tab) => {
+            if (tab === 'profile') {
+              setSettingsInitialTab('preferences');
+            }
+            setActiveTab(tab);
+          }}
           relevantAlertsCount={dashboard?.kpis.relevant_alerts || 0}
           upcomingInterviewsCount={dashboard?.kpis.upcoming_interviews || 0}
+          discoveredJobsCount={discoveredJobsCount}
           imap={imap}
           onOpenImapModal={() => setShowImapModal(true)}
           theme={theme}
@@ -1278,7 +1303,7 @@ export default function App() {
                 setEmailFilterTarget({
                   kind: 'interview',
                   id: iv.id,
-                  label: `${iv.company} — ${iv.role_title}`,
+                  label: `${iv.company} - ${iv.role_title}`,
                 })
               }
             />
@@ -1303,6 +1328,17 @@ export default function App() {
                 })
               }
             />
+          ) : activeTab === 'jobs' ? (
+            <JobsDiscoveryView
+              candidateProfile={candidateProfile}
+              onSaveCandidateProfile={handleSaveCandidateProfile}
+              onCountsChanged={setDiscoveredJobsCount}
+              onApplicationCreated={loadAllData}
+              onOpenSettings={() => {
+                setSettingsInitialTab('theirstack');
+                setActiveTab('profile');
+              }}
+            />
           ) : activeTab === 'scans' ? (
             <ScanLogView
               refreshKey={scanRefreshKey}
@@ -1310,11 +1346,16 @@ export default function App() {
               onSyncInbox={() => handleSyncInbox(false)}
               onForceRescan={() => handleSyncInbox(true)}
             />
+          ) : activeTab === 'playbook' ? (
+            <PlaybookView onNavigate={(tab) => setActiveTab(tab)} />
           ) : (
             <ProfileSettingsView
               profile={profile}
+              candidateProfile={candidateProfile}
               imapStatus={dashboard?.imap || null}
+              initialTab={settingsInitialTab}
               onSaveProfile={handleSaveProfile}
+              onSaveCandidateProfile={handleSaveCandidateProfile}
               onOpenImapModal={() => setShowImapModal(true)}
               onOpenOnboarding={() => setShowOnboarding(true)}
               onDataRestored={loadAllData}
@@ -1386,6 +1427,7 @@ export default function App() {
         open={showOnboarding}
         imapStatus={imap || null}
         profile={profile}
+        candidateProfile={candidateProfile}
         onFinish={async () => {
           setShowOnboarding(false);
           await loadAllData();
