@@ -548,4 +548,21 @@ export interface TheirStackConvertResult {
   application: Application;
 }
 
+export interface PlaybookArticle {
+  slug: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  content: string;
+  action_tab: string;
+  action_label: string;
+  read_minutes: number;
+  is_pinned: boolean;
+  sort_order: number;
+}
+
+export interface PlaybookListResponse {
+  articles: PlaybookArticle[];
+}
+
 

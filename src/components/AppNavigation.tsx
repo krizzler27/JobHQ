@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BarChart3,
+  BookOpen,
   Briefcase,
   Calendar,
   CalendarDays,
@@ -34,7 +35,8 @@ export type NavTab =
   | 'alerts'
   | 'jobs'
   | 'scans'
-  | 'profile';
+  | 'profile'
+  | 'playbook';
 
 export const NAV_ITEMS: { id: NavTab; label: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -210,7 +212,27 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
       {/* Bottom Section */}
       {sidebarOpen ? (
-        <div className="p-3 border-t border-[#e5e3dc] dark:border-slate-800/80 shrink-0">
+        <div className="p-3 border-t border-[#e5e3dc] dark:border-slate-800/80 shrink-0 space-y-2.5">
+          <button
+            type="button"
+            onClick={() => onSelectTab('playbook')}
+            className={`w-full flex items-center justify-between px-3 py-2 text-[13px] rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'playbook'
+                ? 'bg-[#234aff]/10 dark:bg-blue-950/40 text-[#234aff] dark:text-blue-400 font-semibold border-l-[3px] border-[#234aff] dark:border-blue-500 pl-2.5'
+                : 'text-stone-600 dark:text-slate-400 hover:bg-[#eeece6]/60 dark:hover:bg-slate-800/50 hover:text-stone-900 dark:hover:text-slate-200 font-medium border-l-[3px] border-transparent'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <BookOpen
+                className={`w-4 h-4 shrink-0 ${
+                  activeTab === 'playbook'
+                    ? 'text-[#234aff] dark:text-blue-400'
+                    : 'text-stone-400 dark:text-slate-500'
+                }`}
+              />
+              <span>Playbook</span>
+            </span>
+          </button>
           {imap?.connected ? (
             <div className="studio-card p-3 rounded-xl space-y-2 border border-[#e5e3dc] dark:border-slate-800">
               <div className="flex items-center justify-between text-xs">
@@ -253,6 +275,19 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         </div>
       ) : (
         <div className="p-2 border-t border-[#e5e3dc] dark:border-slate-800/80 flex flex-col items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => onSelectTab('playbook')}
+            title="Playbook"
+            aria-label="Playbook"
+            className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+              activeTab === 'playbook'
+                ? 'bg-[#234aff] text-white shadow-xs'
+                : 'text-stone-500 dark:text-slate-400 hover:bg-[#eeece6] dark:hover:bg-slate-800/60 hover:text-stone-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+          </button>
           <button
             type="button"
             onClick={onOpenImapModal}

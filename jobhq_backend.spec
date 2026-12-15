@@ -20,7 +20,7 @@ elif is_darwin:
 else:
     exe_name = 'jobhq-backend-x86_64-unknown-linux-gnu'
 
-datas = []
+datas = [('backend/content/playbook/*.md', 'backend/content/playbook')]
 datas += collect_data_files('llama_cpp')
 datas += collect_data_files('pypdfium2')
 

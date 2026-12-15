@@ -19,6 +19,7 @@ import type {
   LlmRecommendationsResponse,
   LlmTestResult,
   ModelDownloadStatus,
+  PlaybookListResponse,
   ProcessedEmail,
   ProfileSettings,
   ResumeExtractJobStatus,
@@ -494,6 +495,14 @@ export const api = {
 
   deleteDiscoveredJob: (jobId: number) =>
     request<{ deleted: boolean; id: number }>(`/api/jobs/${jobId}`, { method: 'DELETE' }),
+
+  listPlaybookArticles: (opts?: { category?: string; search?: string }) => {
+    const params = new URLSearchParams();
+    if (opts?.category && opts.category !== 'All') params.set('category', opts.category);
+    if (opts?.search?.trim()) params.set('search', opts.search.trim());
+    const qs = params.toString();
+    return request<PlaybookListResponse>(`/api/playbook${qs ? `?${qs}` : ''}`);
+  },
 };
 
 export const APPLICATION_STAGES: {

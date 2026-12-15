@@ -40,6 +40,7 @@ import { KanbanBoard } from './components/KanbanBoard';
 import { MoveAlertModal } from './components/MoveAlertModal';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { OverviewView } from './components/OverviewView';
+import { PlaybookView } from './components/PlaybookView';
 import { ProfileSettingsView } from './components/ProfileSettingsView';
 import type { SettingsTab } from './components/ProfileSettingsView';
 import { ReleaseNotificationBanner } from './components/ReleaseNotificationBanner.tsx';
@@ -930,7 +931,10 @@ export default function App() {
     });
   };
 
-  const activeNavTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Overview';
+  const activeNavTitle =
+    activeTab === 'playbook'
+      ? 'Playbook'
+      : NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Overview';
   const imap = dashboard?.imap;
 
   return (
@@ -1340,6 +1344,8 @@ export default function App() {
               onSyncInbox={() => handleSyncInbox(false)}
               onForceRescan={() => handleSyncInbox(true)}
             />
+          ) : activeTab === 'playbook' ? (
+            <PlaybookView onNavigate={(tab) => setActiveTab(tab)} />
           ) : (
             <ProfileSettingsView
               profile={profile}

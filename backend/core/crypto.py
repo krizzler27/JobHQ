@@ -1,6 +1,5 @@
 """Symmetric Fernet (AES-128-CBC + HMAC-SHA256) encryption for local IMAP App Passwords."""
 
-import os
 from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
