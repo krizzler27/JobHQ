@@ -68,7 +68,7 @@ class JobHQConfig(BaseSettings):
         description="Logging level (default INFO).",
     )
     app_version: str = Field(
-        default="1.0.0",
+        default="1.1.0",
         description="Current JobHQ application version.",
     )
     update_manifest_url: str = Field(
