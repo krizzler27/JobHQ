@@ -40,14 +40,13 @@ export type NavTab =
 
 export const NAV_ITEMS: { id: NavTab; label: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'stats', label: 'Stats', icon: BarChart3 },
   { id: 'applications', label: 'Applications', icon: Columns3 },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
   { id: 'interviews', label: 'Interviews', icon: Calendar },
-  { id: 'alerts', label: 'Job Alerts', icon: Briefcase },
+  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+  { id: 'stats', label: 'Stats', icon: BarChart3 },
   { id: 'jobs', label: 'Jobs', icon: Compass },
+  { id: 'alerts', label: 'Job Alerts', icon: Briefcase },
   { id: 'scans', label: 'Scanned Emails', icon: Inbox },
-  { id: 'profile', label: 'Settings', icon: SlidersHorizontal },
 ];
 
 export interface AppSidebarProps {
@@ -139,42 +138,46 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 text-[13px] rounded-lg transition-all whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#234aff]/10 dark:bg-blue-950/40 text-[#234aff] dark:text-blue-400 font-semibold border-l-[3px] border-[#234aff] dark:border-blue-500 pl-2.5'
-                      : 'text-stone-600 dark:text-slate-400 hover:bg-[#eeece6]/60 dark:hover:bg-slate-800/50 hover:text-stone-900 dark:hover:text-slate-200 font-medium border-l-[3px] border-transparent'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive
-                          ? 'text-[#234aff] dark:text-blue-400'
-                          : 'text-stone-400 dark:text-slate-500'
-                      }`}
-                    />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.id === 'alerts' && relevantAlertsCount > 0 && (
-                    <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#234aff]/10 dark:bg-blue-900/60 text-[#234aff] dark:text-blue-300">
-                      {relevantAlertsCount}
-                    </span>
+                <React.Fragment key={item.id}>
+                  {item.id === 'jobs' && (
+                    <div className="my-2 border-t border-[#e5e3dc] dark:border-slate-800/80" />
                   )}
-                  {item.id === 'jobs' && discoveredJobsCount > 0 && (
-                    <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#234aff]/10 dark:bg-blue-900/60 text-[#234aff] dark:text-blue-300">
-                      {discoveredJobsCount}
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2 text-[13px] rounded-lg transition-all whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#234aff]/10 dark:bg-blue-950/40 text-[#234aff] dark:text-blue-400 font-semibold border-l-[3px] border-[#234aff] dark:border-blue-500 pl-2.5'
+                        : 'text-stone-600 dark:text-slate-400 hover:bg-[#eeece6]/60 dark:hover:bg-slate-800/50 hover:text-stone-900 dark:hover:text-slate-200 font-medium border-l-[3px] border-transparent'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 ${
+                          isActive
+                            ? 'text-[#234aff] dark:text-blue-400'
+                            : 'text-stone-400 dark:text-slate-500'
+                        }`}
+                      />
+                      <span>{item.label}</span>
                     </span>
-                  )}
-                  {item.id === 'interviews' && upcomingInterviewsCount > 0 && (
-                    <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#eeece6] dark:bg-slate-800 text-stone-700 dark:text-slate-400">
-                      {upcomingInterviewsCount}
-                    </span>
-                  )}
-                </button>
+                    {item.id === 'alerts' && relevantAlertsCount > 0 && (
+                      <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#234aff]/10 dark:bg-blue-900/60 text-[#234aff] dark:text-blue-300">
+                        {relevantAlertsCount}
+                      </span>
+                    )}
+                    {item.id === 'jobs' && discoveredJobsCount > 0 && (
+                      <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#234aff]/10 dark:bg-blue-900/60 text-[#234aff] dark:text-blue-300">
+                        {discoveredJobsCount}
+                      </span>
+                    )}
+                    {item.id === 'interviews' && upcomingInterviewsCount > 0 && (
+                      <span className="font-mono-tabular text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-[#eeece6] dark:bg-slate-800 text-stone-700 dark:text-slate-400">
+                        {upcomingInterviewsCount}
+                      </span>
+                    )}
+                  </button>
+                </React.Fragment>
               );
             })}
           </nav>
@@ -184,26 +187,30 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectTab(item.id)}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
-                    isActive
-                      ? 'bg-[#234aff] text-white shadow-xs'
-                      : 'text-stone-500 dark:text-slate-400 hover:bg-[#eeece6] dark:hover:bg-slate-800/60 hover:text-stone-900 dark:hover:text-slate-100'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {item.id === 'alerts' && relevantAlertsCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#234aff] ring-2 ring-[#fcfbf9] dark:ring-[#111622]" />
+                <React.Fragment key={item.id}>
+                  {item.id === 'jobs' && (
+                    <div className="w-6 border-t border-[#e5e3dc] dark:border-slate-800/80 my-1" />
                   )}
-                  {item.id === 'interviews' && upcomingInterviewsCount > 0 && (
-                    <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[#fcfbf9] dark:ring-[#111622]" />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab(item.id)}
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
+                      isActive
+                        ? 'bg-[#234aff] text-white shadow-xs'
+                        : 'text-stone-500 dark:text-slate-400 hover:bg-[#eeece6] dark:hover:bg-slate-800/60 hover:text-stone-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {item.id === 'alerts' && relevantAlertsCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#234aff] ring-2 ring-[#fcfbf9] dark:ring-[#111622]" />
+                    )}
+                    {item.id === 'interviews' && upcomingInterviewsCount > 0 && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-[#fcfbf9] dark:ring-[#111622]" />
+                    )}
+                  </button>
+                </React.Fragment>
               );
             })}
           </nav>
@@ -231,6 +238,26 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                 }`}
               />
               <span>Playbook</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('profile')}
+            className={`w-full flex items-center justify-between px-3 py-2 text-[13px] rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+              activeTab === 'profile'
+                ? 'bg-[#234aff]/10 dark:bg-blue-950/40 text-[#234aff] dark:text-blue-400 font-semibold border-l-[3px] border-[#234aff] dark:border-blue-500 pl-2.5'
+                : 'text-stone-600 dark:text-slate-400 hover:bg-[#eeece6]/60 dark:hover:bg-slate-800/50 hover:text-stone-900 dark:hover:text-slate-200 font-medium border-l-[3px] border-transparent'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <SlidersHorizontal
+                className={`w-4 h-4 shrink-0 ${
+                  activeTab === 'profile'
+                    ? 'text-[#234aff] dark:text-blue-400'
+                    : 'text-stone-400 dark:text-slate-500'
+                }`}
+              />
+              <span>Settings</span>
             </span>
           </button>
           {imap?.connected ? (
@@ -287,6 +314,19 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
             }`}
           >
             <BookOpen className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectTab('profile')}
+            title="Settings"
+            aria-label="Settings"
+            className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+              activeTab === 'profile'
+                ? 'bg-[#234aff] text-white shadow-xs'
+                : 'text-stone-500 dark:text-slate-400 hover:bg-[#eeece6] dark:hover:bg-slate-800/60 hover:text-stone-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
           </button>
           <button
             type="button"

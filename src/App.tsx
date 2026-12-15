@@ -934,7 +934,9 @@ export default function App() {
   const activeNavTitle =
     activeTab === 'playbook'
       ? 'Playbook'
-      : NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Overview';
+      : activeTab === 'profile'
+        ? 'Settings'
+        : NAV_ITEMS.find((n) => n.id === activeTab)?.label || 'Overview';
   const imap = dashboard?.imap;
 
   return (

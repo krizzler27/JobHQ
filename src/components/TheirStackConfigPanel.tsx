@@ -5,6 +5,12 @@ import { useToast } from '../context/ToastContext';
 import type { TheirStackConfig, WorkerConfig } from '../types';
 import { formatLocalDateTime } from '../utils/appHelpers';
 
+const parseClampedInt = (raw: string, min: number, max: number, fallback: number): number => {
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+};
+
 export interface TheirStackConfigPanelProps {
   config?: TheirStackConfig | null;
   onConfigUpdated?: (updated: TheirStackConfig) => void;
@@ -14,15 +20,19 @@ export interface TheirStackConfigPanelProps {
 export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
   config: externalConfig,
   onConfigUpdated,
-  title = 'TheirStack Job Discovery & Worker',
+  title = 'TheirStack Job Search',
 }) => {
   const { toast } = useToast();
   const [config, setConfig] = useState<TheirStackConfig | null>(externalConfig ?? null);
   const [worker, setWorker] = useState<WorkerConfig | null>(null);
   const [isEnabled, setIsEnabled] = useState(externalConfig?.is_enabled ?? false);
   const [apiKeyInput, setApiKeyInput] = useState('');
-  const [dailyLimit, setDailyLimit] = useState(externalConfig?.daily_credit_limit ?? 10);
-  const [maxAgeDays, setMaxAgeDays] = useState(externalConfig?.max_age_days ?? 5);
+  const [dailyLimitInput, setDailyLimitInput] = useState(
+    String(externalConfig?.daily_credit_limit ?? 10),
+  );
+  const [maxAgeDaysInput, setMaxAgeDaysInput] = useState(
+    String(externalConfig?.max_age_days ?? 5),
+  );
   const [directEmployerOnly, setDirectEmployerOnly] = useState(
     externalConfig?.direct_employer_only ?? false,
   );
@@ -32,8 +42,8 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
   const syncFormState = (cfg: TheirStackConfig) => {
     setConfig(cfg);
     setIsEnabled(cfg.is_enabled);
-    setDailyLimit(cfg.daily_credit_limit);
-    setMaxAgeDays(cfg.max_age_days);
+    setDailyLimitInput(String(cfg.daily_credit_limit));
+    setMaxAgeDaysInput(String(cfg.max_age_days));
     setDirectEmployerOnly(cfg.direct_employer_only);
   };
 
@@ -85,8 +95,8 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
       const updated = await api.updateTheirStackConfig({
         is_enabled: isEnabled,
         api_key: apiKeyInput.trim() ? apiKeyInput.trim() : undefined,
-        daily_credit_limit: Math.max(1, Math.min(200, Number(dailyLimit) || 10)),
-        max_age_days: Math.max(1, Math.min(30, Number(maxAgeDays) || 5)),
+        daily_credit_limit: parseClampedInt(dailyLimitInput, 1, 200, 10),
+        max_age_days: parseClampedInt(maxAgeDaysInput, 1, 30, 5),
         direct_employer_only: directEmployerOnly,
       });
       syncFormState(updated);
@@ -158,7 +168,7 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
             </span>
           </div>
           <p className="text-xs text-stone-500 dark:text-slate-400 mt-1">
-            Optional integration using your Candidate Profile filters. API keys are encrypted locally on your device.
+            Optional job search using your Job Preferences. Your key stays encrypted on this device.
           </p>
         </div>
 
@@ -189,7 +199,7 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
                   placeholder={
                     config?.has_api_key
                       ? `Saved (${config.api_key_preview}) - enter new key to replace`
-                      : 'Paste your TheirStack Bearer API key'
+                      : 'Paste your TheirStack API key'
                   }
                   className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#234aff]/30"
                 />
@@ -210,18 +220,18 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-stone-700 dark:text-slate-300 mb-1.5">
-              Max Jobs / Credits Per Fetch
+              Max Jobs Per Search
             </label>
             <input
-              type="number"
-              min={1}
-              max={200}
-              value={dailyLimit}
-              onChange={(e) => setDailyLimit(Number(e.target.value))}
+              type="text"
+              inputMode="numeric"
+              value={dailyLimitInput}
+              onChange={(e) => setDailyLimitInput(e.target.value.replace(/[^\d]/g, ''))}
+              onBlur={() => setDailyLimitInput(String(parseClampedInt(dailyLimitInput, 1, 200, 10)))}
               className="w-full px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-slate-100"
             />
             <p className="text-[11px] text-stone-500 dark:text-slate-400 mt-1">
-              Hard cap per manual or scheduled fetch (1 credit per returned job).
+              Maximum jobs to pull at once (1 credit per job returned).
             </p>
           </div>
 
@@ -230,15 +240,15 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
               Posted Within (Days)
             </label>
             <input
-              type="number"
-              min={1}
-              max={30}
-              value={maxAgeDays}
-              onChange={(e) => setMaxAgeDays(Number(e.target.value))}
+              type="text"
+              inputMode="numeric"
+              value={maxAgeDaysInput}
+              onChange={(e) => setMaxAgeDaysInput(e.target.value.replace(/[^\d]/g, ''))}
+              onBlur={() => setMaxAgeDaysInput(String(parseClampedInt(maxAgeDaysInput, 1, 30, 5)))}
               className="w-full px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-slate-100"
             />
             <p className="text-[11px] text-stone-500 dark:text-slate-400 mt-1">
-              Deduplication cache also retains seen IDs for this window.
+              Only looks for jobs posted within this many days.
             </p>
           </div>
         </div>
@@ -273,10 +283,10 @@ export const TheirStackConfigPanel: React.FC<TheirStackConfigPanelProps> = ({
               <Clock className="w-4 h-4 text-stone-500 dark:text-slate-400 mt-0.5 shrink-0" />
               <div>
                 <div className="text-xs font-semibold text-stone-900 dark:text-slate-100">
-                  Background Worker Schedule ({worker.title})
+                  Automatic Schedule
                 </div>
                 <p className="text-[11px] text-stone-500 dark:text-slate-400 mt-0.5">
-                  Off by default so no credits are spent unattended. Also manageable in Settings → Background Workers.
+                  Off by default so no credits are used automatically.
                 </p>
               </div>
             </div>

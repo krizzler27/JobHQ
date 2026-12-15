@@ -5,8 +5,8 @@ import {
   CheckCircle2,
   Compass,
   ExternalLink,
+  Eye,
   EyeOff,
-  ListFilter,
   MapPin,
   RefreshCw,
   Save,
@@ -59,6 +59,12 @@ const parseCsvList = (value: string): string[] =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const parseClampedInt = (raw: string, min: number, max: number, fallback: number): number => {
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+};
+
 const STATUS_TABS: { key: DiscoveredJobStatus | 'all'; label: string }[] = [
   { key: 'new', label: 'New' },
   { key: 'saved', label: 'Saved' },
@@ -86,7 +92,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
   const [config, setConfig] = useState<TheirStackConfig | null>(null);
   const [statusFilter, setStatusFilter] = useState<DiscoveredJobStatus | 'all'>('new');
   const [search, setSearch] = useState('');
-  const [fetchCount, setFetchCount] = useState<number>(10);
+  const [fetchCountInput, setFetchCountInput] = useState<string>('10');
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -105,7 +111,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
   const [countriesText, setCountriesText] = useState('');
   const [seniorityLevels, setSeniorityLevels] = useState<SeniorityLevel[]>([]);
   const [workplaceTypes, setWorkplaceTypes] = useState<WorkplaceType[]>([]);
-  const [maxAgeDays, setMaxAgeDays] = useState<number>(5);
+  const [maxAgeDaysInput, setMaxAgeDaysInput] = useState<string>('5');
 
   useEffect(() => {
     if (!candidateProfile) return;
@@ -139,14 +145,15 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
       } else {
         await api.updateCandidateProfile(payload);
       }
-      const clampedMaxAge = Math.max(1, Math.min(30, Number(maxAgeDays) || 5));
+      const clampedMaxAge = parseClampedInt(maxAgeDaysInput, 1, 30, config?.max_age_days || 5);
+      setMaxAgeDaysInput(String(clampedMaxAge));
       if (config && clampedMaxAge !== config.max_age_days) {
         const updatedCfg = await api.updateTheirStackConfig({ max_age_days: clampedMaxAge });
         setConfig(updatedCfg);
       }
       setFiltersDirty(false);
       if (force) {
-        toast.success('Search Filters Saved', 'Updated filters will be used for TheirStack search.');
+        toast.success('Search Filters Saved', 'Your updated preferences will be used for job searches.');
       }
       return true;
     } catch (err) {
@@ -168,8 +175,10 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
       setJobs(res.jobs);
       setCounts(res.counts);
       setConfig(res.config);
-      setMaxAgeDays(res.config.max_age_days || 5);
-      setFetchCount((prev) => (prev === 10 && res.config.daily_credit_limit ? res.config.daily_credit_limit : prev));
+      setMaxAgeDaysInput(String(res.config.max_age_days || 5));
+      setFetchCountInput((prev) =>
+        prev === '10' && res.config.daily_credit_limit ? String(res.config.daily_credit_limit) : prev,
+      );
       onCountsChanged?.(res.counts.new);
     } catch (err) {
       toast.error('Failed to Load Jobs', err instanceof Error ? err.message : 'Unknown error');
@@ -207,11 +216,11 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
       setConfig(updated);
       setPreview(null);
       toast.success(
-        'Sync Cursor Reset',
-        'Cleared the rolling timestamp so widened filters can match older unseen jobs.',
+        'Freshness Filter Reset',
+        'Older unseen jobs can now appear when you widen your filters.',
       );
     } catch (err) {
-      toast.error('Reset Failed', err instanceof Error ? err.message : 'Could not reset cursor.');
+      toast.error('Reset Failed', err instanceof Error ? err.message : 'Could not reset freshness filter.');
     } finally {
       setResettingCursor(false);
     }
@@ -226,17 +235,17 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
       setPreview(res);
       if (res.matching_count === 0) {
         toast.info(
-          'No Matching Jobs Found (0 cr)',
-          'Modify your Search Filters (for example cities, seniority, or skills) or increase Posted Within (Days) in Settings to match more jobs.',
+          'No Matching Jobs Found',
+          'Try widening your Search Filters (cities, experience, or skills) or increasing Posted Within (Days).',
         );
       } else {
         toast.success(
-          '0-Credit Preview Ready',
-          `${res.matching_count} matching jobs available on TheirStack.`,
+          'Matches Ready',
+          `${res.matching_count} matching jobs found (no credits used).`,
         );
       }
     } catch (err) {
-      toast.error('Preview Failed', err instanceof Error ? err.message : 'Could not preview count.');
+      toast.error('Check Failed', err instanceof Error ? err.message : 'Could not check matching jobs.');
     } finally {
       setPreviewing(false);
     }
@@ -245,17 +254,23 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
   const handleFetchJobs = async () => {
     const saved = await persistFiltersIfNeeded(false);
     if (!saved) return;
-    const requested = Math.max(1, Math.min(200, Number(fetchCount) || 10));
+    const requested = parseClampedInt(
+      fetchCountInput,
+      1,
+      config?.daily_credit_limit ?? 200,
+      config?.daily_credit_limit ?? 10,
+    );
+    setFetchCountInput(String(requested));
     setFetching(true);
     try {
       const res = await api.fetchTheirStackJobs(requested);
       setConfig(res.config);
       if (res.skipped) {
-        toast.info('TheirStack Paused', res.reason || 'Enable TheirStack in Settings to fetch jobs.');
+        toast.info('Job Search Paused', res.reason || 'Enable TheirStack in Settings to fetch jobs.');
       } else if (res.fetched === 0) {
         toast.info(
           'No New Matches (0 credits used)',
-          'Modify your Search Filters or increase Posted Within (Days) in Settings to match more jobs.',
+          'Try widening your Search Filters or increasing Posted Within (Days) to see more jobs.',
         );
         setPreview(null);
       } else {
@@ -336,10 +351,10 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
             </div>
             <div>
               <h2 className="text-base font-semibold text-stone-900 dark:text-slate-100">
-                Jobs Discovery (TheirStack)
+                Find Jobs
               </h2>
               <p className="text-xs text-stone-500 dark:text-slate-400 mt-0.5">
-                Matched against your Candidate Profile with strict deduplication and quota protection.
+                Fresh openings matched to your preferences, with built-in duplicate and credit protection.
               </p>
             </div>
           </div>
@@ -385,11 +400,11 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#e5e3dc] dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-stone-600 dark:text-slate-400">
               <span className="font-mono-tabular">
-                Cap: {config?.daily_credit_limit ?? 10}/fetch
+                Limit: {config?.daily_credit_limit ?? 10} per search
               </span>
               <span>·</span>
               <span className="font-mono-tabular">
-                Last sync: {config?.last_sync_at ? formatLocalDateTime(config.last_sync_at) : 'Never'}
+                Last updated: {config?.last_sync_at ? formatLocalDateTime(config.last_sync_at) : 'Never'}
               </span>
               {config?.last_discovered_at && (
                 <>
@@ -398,18 +413,18 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
                     type="button"
                     onClick={handleResetCursor}
                     disabled={resettingCursor || fetching}
-                    title="Clear the rolling sync timestamp so widened filters can match older unseen jobs (seen IDs stay excluded)"
-                    className="text-[#234aff] hover:underline font-semibold disabled:opacity-50"
+                    title="Clear the last-checked date so older unseen jobs can appear when you widen your filters"
+                    className="text-stone-600 dark:text-slate-400 hover:text-stone-900 dark:hover:text-slate-200 hover:underline underline-offset-2 font-medium disabled:opacity-50"
                   >
-                    {resettingCursor ? 'Resetting...' : 'Reset Cursor'}
+                    {resettingCursor ? 'Resetting...' : 'Reset Freshness'}
                   </button>
                 </>
               )}
               {preview && (
                 <>
                   <span>·</span>
-                  <span className="font-semibold text-[#234aff] font-mono-tabular">
-                    {preview.matching_count} matches ready (0 credits checked)
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold font-mono-tabular bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+                    {preview.matching_count} matches ready
                   </span>
                 </>
               )}
@@ -420,25 +435,36 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
                 type="button"
                 onClick={handlePreviewCount}
                 disabled={previewing || fetching}
-                title="Check how many matching jobs exist on TheirStack without using credits"
+                title="Check how many matching jobs are available without using any credits"
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-700 dark:text-slate-200 hover:bg-[#f9f8f6] dark:hover:bg-slate-800 disabled:opacity-60"
               >
-                <ListFilter className={`w-3.5 h-3.5 ${previewing ? 'animate-pulse' : ''}`} />
-                {previewing ? 'Checking...' : 'Preview Count (0 cr)'}
+                <Eye className={`w-3.5 h-3.5 ${previewing ? 'animate-pulse' : ''}`} />
+                {previewing ? 'Checking...' : 'Check Matches (Free)'}
               </button>
 
               <div className="inline-flex items-center rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
                 <span className="px-2.5 text-[11px] font-semibold text-stone-500 dark:text-slate-400">
-                  Fetch N:
+                  Count
                 </span>
                 <input
-                  type="number"
-                  min={1}
-                  max={config?.daily_credit_limit ?? 200}
-                  value={fetchCount}
-                  onChange={(e) => setFetchCount(Number(e.target.value))}
+                  type="text"
+                  inputMode="numeric"
+                  value={fetchCountInput}
+                  onChange={(e) => setFetchCountInput(e.target.value.replace(/[^\d]/g, ''))}
+                  onBlur={() =>
+                    setFetchCountInput(
+                      String(
+                        parseClampedInt(
+                          fetchCountInput,
+                          1,
+                          config?.daily_credit_limit ?? 200,
+                          config?.daily_credit_limit ?? 10,
+                        ),
+                      ),
+                    )
+                  }
                   aria-label="Number of jobs to fetch"
-                  className="w-16 py-1.5 px-2 text-xs font-mono-tabular bg-transparent text-stone-900 dark:text-slate-100 focus:outline-none border-l border-[#e5e3dc] dark:border-slate-700"
+                  className="w-14 py-1.5 px-2 text-xs font-mono-tabular bg-transparent text-stone-900 dark:text-slate-100 focus:outline-none border-l border-[#e5e3dc] dark:border-slate-700"
                 />
               </div>
 
@@ -449,7 +475,9 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
                 className="btn-cobalt inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white rounded-xl shadow-xs disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${fetching ? 'animate-spin' : ''}`} />
-                {fetching ? 'Fetching...' : `Fetch ${Math.max(1, fetchCount || 1)} Jobs`}
+                {fetching
+                  ? 'Fetching...'
+                  : `Fetch ${parseClampedInt(fetchCountInput, 1, config?.daily_credit_limit ?? 200, config?.daily_credit_limit ?? 10)} Jobs`}
               </button>
             </div>
           </div>
@@ -462,10 +490,10 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e5e3dc] dark:border-slate-800">
             <div>
               <h3 className="text-sm font-semibold text-stone-900 dark:text-slate-100">
-                TheirStack Search Filters (Synced with Candidate Profile)
+                Search Filters
               </h3>
               <p className="text-xs text-stone-500 dark:text-slate-400 mt-0.5">
-                Edit any field sent to TheirStack. Changes auto-save on Preview or Fetch.
+                Adjust what roles and skills to look for. Changes save automatically when you check or fetch.
               </p>
             </div>
             <button
@@ -482,7 +510,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Target Roles (job_title_or)
+                Target Roles
               </label>
               <input
                 type="text"
@@ -498,7 +526,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Excluded Words (job_title_not &amp; description_not)
+                Words to Skip
               </label>
               <input
                 type="text"
@@ -514,7 +542,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Skills (job_description_contains_or)
+                Skills &amp; Tech Stack
               </label>
               <input
                 type="text"
@@ -530,7 +558,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Extra Keywords (job_description_contains_or)
+                Extra Keywords
               </label>
               <input
                 type="text"
@@ -546,7 +574,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Cities / Locations (job_location_pattern_or)
+                Cities / Locations
               </label>
               <input
                 type="text"
@@ -562,7 +590,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Countries ISO-2 (job_country_code_or)
+                Countries (e.g. IN, US)
               </label>
               <input
                 type="text"
@@ -578,17 +606,21 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1">
-                Posted Within (Days) (posted_at_max_age_days)
+                Posted Within (Days)
               </label>
               <input
-                type="number"
-                min={1}
-                max={30}
-                value={maxAgeDays}
+                type="text"
+                inputMode="numeric"
+                value={maxAgeDaysInput}
                 onChange={(e) => {
-                  setMaxAgeDays(Number(e.target.value));
+                  setMaxAgeDaysInput(e.target.value.replace(/[^\d]/g, ''));
                   setFiltersDirty(true);
                 }}
+                onBlur={() =>
+                  setMaxAgeDaysInput(
+                    String(parseClampedInt(maxAgeDaysInput, 1, 30, config?.max_age_days || 5)),
+                  )
+                }
                 className="w-full px-3 py-1.5 text-xs font-mono-tabular rounded-xl border border-[#e5e3dc] dark:border-slate-700 bg-white dark:bg-slate-900 text-stone-900 dark:text-slate-100"
               />
             </div>
@@ -597,7 +629,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
             <div>
               <div className="text-[11px] font-semibold text-stone-700 dark:text-slate-300 mb-1.5">
-                Seniority (job_seniority_or)
+                Experience Level
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {SENIORITY_OPTIONS.map((opt) => {
@@ -740,8 +772,8 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
           </div>
           <p className="text-xs text-stone-500 dark:text-slate-400 max-w-md mx-auto">
             {isConfigured
-              ? 'Use "Preview Count (0 cr)" to check matches. If you see 0 matches, modify your Search Filters or increase Posted Within (Days) in Settings to match more jobs.'
-              : 'Enable TheirStack in Settings -> TheirStack Jobs to start discovering matched roles.'}
+              ? 'Use "Check Matches (Free)" to see how many openings match. If you see 0 matches, widen your Search Filters or increase Posted Within (Days).'
+              : 'Turn on TheirStack in Settings to start finding matching jobs.'}
           </p>
         </div>
       ) : (

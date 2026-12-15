@@ -158,13 +158,10 @@ export const ResumeImportPanel: React.FC<ResumeImportPanelProps> = ({
           </div>
           <div>
             <h2 className="text-sm font-bold tracking-tight text-stone-900 dark:text-slate-100 font-display">
-              Import Resume to Pre-Fill Profile
+              Import Resume
             </h2>
             <p className="text-xs text-stone-500 dark:text-slate-400 mt-0.5">
-              Upload <span className="font-mono-tabular">.pdf</span>,{' '}
-              <span className="font-mono-tabular">.docx</span>, or{' '}
-              <span className="font-mono-tabular">.txt</span> to auto-fill titles, skills,
-              experience, and location.
+              Upload a PDF, Word, or text resume to fill in your job preferences automatically.
             </p>
             {resumeFilename && (
               <p className="text-[11px] text-stone-500 dark:text-slate-400 mt-1 font-mono-tabular">
@@ -212,12 +209,12 @@ export const ResumeImportPanel: React.FC<ResumeImportPanelProps> = ({
             className="rounded border-[#e5e3dc] dark:border-slate-600 bg-white dark:bg-slate-800 text-[#234aff] focus:ring-[#234aff]"
           />
           <Sparkles className="w-3.5 h-3.5 text-[#234aff]" />
-          <span className="font-medium">Enhance extraction with Local AI</span>
+          <span className="font-medium">Use Private AI for better accuracy</span>
         </label>
         <span className="text-[11px] text-stone-500 dark:text-slate-400">
           {aiAvailable
-            ? 'Local AI model ready (improves role titles, skills, and summary).'
-            : 'Optional: configure a local model in Scan Filters & AI.'}
+            ? 'Private AI is ready to help extract roles, skills, and summary.'
+            : 'Optional: set up Private AI in Scan Filters & AI.'}
         </span>
       </div>
 
@@ -232,7 +229,7 @@ export const ResumeImportPanel: React.FC<ResumeImportPanelProps> = ({
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <span className="text-[11px] text-stone-500 dark:text-slate-400 font-mono-tabular">
-                {extractJob.use_ai ? 'Local AI + Rules' : 'Built-in Parser'}
+                {extractJob.use_ai ? 'Private AI' : 'Quick Reader'}
               </span>
               <span className="text-[11px] font-mono-tabular font-bold text-[#234aff] bg-[#234aff]/10 px-2 py-0.5 rounded-md">
                 {Math.max(5, Math.min(100, extractJob.percent))}%

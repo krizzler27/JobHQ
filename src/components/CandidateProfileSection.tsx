@@ -191,17 +191,17 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
       <div className="studio-card rounded-2xl border border-[#e5e3dc] dark:border-slate-800 p-6 space-y-5">
         <div>
           <h2 className="text-sm font-bold tracking-tight text-stone-900 dark:text-slate-100 font-display">
-            Candidate Matching Profile & Preferences
+            Job Preferences
           </h2>
           <p className="text-xs text-stone-500 dark:text-slate-400 mt-0.5">
-            Structured criteria used to score alerts and match relevant external job postings without wasting API quotas.
+            Your target roles, skills, and locations used to score alerts and find matching jobs.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-              Target Job Titles (comma separated)
+              Target Job Titles
             </label>
             <input
               type="text"
@@ -214,7 +214,7 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
 
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-              Skills & Tech Stack (comma separated)
+              Skills &amp; Tech Stack
             </label>
             <input
               type="text"
@@ -227,7 +227,7 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
 
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-              Extra Keywords (description & alert matching)
+              Extra Keywords
             </label>
             <input
               type="text"
@@ -240,7 +240,7 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
 
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-              Words to Skip / Exclude
+              Words to Skip
             </label>
             <input
               type="text"
@@ -266,7 +266,7 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
 
           <div>
             <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-              Preferred Country Codes (ISO-2, e.g. IN, US)
+              Preferred Countries (e.g. IN, US)
             </label>
             <input
               type="text"
@@ -301,7 +301,7 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
           <div>
             <div className="text-xs font-medium text-stone-700 dark:text-slate-300 mb-1.5">
-              Target Seniority Levels
+              Experience Level
             </div>
             <div className="flex flex-wrap gap-1.5">
               {SENIORITY_OPTIONS.map((opt) => {
@@ -390,7 +390,7 @@ export const CandidateProfileSection: React.FC<CandidateProfileSectionProps> = (
 
         <div>
           <label className="block text-xs font-medium text-stone-700 dark:text-slate-300 mb-1">
-            Candidate Summary (optional)
+            Short Summary (optional)
           </label>
           <textarea
             rows={2}
