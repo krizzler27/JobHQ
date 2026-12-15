@@ -465,6 +465,9 @@ export const api = {
   syncTheirStackBalance: () =>
     request<TheirStackBalanceResult>('/api/jobs/balance', { method: 'POST' }),
 
+  resetTheirStackCursor: () =>
+    request<TheirStackConfig>('/api/jobs/reset-cursor', { method: 'POST' }),
+
   previewTheirStackCount: () =>
     request<TheirStackPreviewResult>('/api/jobs/preview-count', { method: 'POST' }),
 

@@ -8,6 +8,7 @@ from backend.api.routers.theirstack_jobs import (
     fetch_theirstack_jobs,
     get_theirstack_config,
     list_discovered_jobs,
+    reset_theirstack_cursor,
     update_theirstack_config,
 )
 from backend.api.routers.workers import list_workers
@@ -20,8 +21,9 @@ from backend.api.deps import create_app_context
 from backend.repositories.applications import ApplicationRepository
 from backend.repositories.candidate_profile import CandidateProfileRepository
 from backend.repositories.theirstack import DiscoveredJobRepository, TheirStackConfigRepository
+from backend.services.backup import BackupRestoreService
 from backend.services.theirstack_client import CreditBalanceResult, SearchJobsResult, TheirStackClient
-from backend.services.theirstack_jobs import TheirStackJobService
+from backend.services.theirstack_jobs import TheirStackJobService, _score_job_against_profile
 from backend.workers.theirstack_job_sync import TheirStackJobSyncWorker
 
 
@@ -278,3 +280,51 @@ class TheirStackJobsTestCase(unittest.TestCase):
         last_payload = client.payloads[-1]
         self.assertNotIn("job_title_or", last_payload)
         self.assertEqual(last_payload["job_description_contains_or"], ["Python Developer", "FastAPI"])
+
+    def test_reset_cursor_experience_scoring_and_backup_roundtrip(self) -> None:
+        # 1. Experience scoring
+        fit_score, fit_reason = _score_job_against_profile(
+            {"job_title": "Backend Engineer", "description": "Requires 3+ years of Python experience."},
+            {"target_titles": ["Backend Engineer"], "skills": ["Python"], "years_experience": 4},
+        )
+        miss_score, miss_reason = _score_job_against_profile(
+            {"job_title": "Backend Engineer", "description": "Requires 8+ years of Python experience."},
+            {"target_titles": ["Backend Engineer"], "skills": ["Python"], "years_experience": 4},
+        )
+        self.assertGreater(fit_score, miss_score)
+        self.assertIn("Experience fit", fit_reason)
+        self.assertIn("Asks 8+ yrs", miss_reason)
+
+        # 2. Reset cursor keeps seen_job_ids while clearing last_discovered_at
+        with self.db.session_scope() as session:
+            cfg_repo = TheirStackConfigRepository(session)
+            cfg_repo.record_sync_result(
+                last_discovered_at="2026-12-15T10:00:00Z",
+                seen_entries=[{"id": 999, "ts": "2026-12-15T10:00:00Z"}],
+            )
+            reset_res = reset_theirstack_cursor(db=session)
+            self.assertEqual(reset_res["last_discovered_at"], "")
+            self.assertEqual(len(cfg_repo.get_seen_entries()), 1)
+
+            # 3. Backup export/import roundtrip for discovered_jobs (secret-free)
+            DiscoveredJobRepository(session).create_many(
+                [
+                    {
+                        "theirstack_job_id": 5555,
+                        "job_title": "Platform Engineer",
+                        "company": "CloudCo",
+                        "job_url": "https://cloudco.example/jobs/5555",
+                        "relevance_score": 82,
+                        "status": "saved",
+                    }
+                ]
+            )
+            exported = BackupRestoreService(session).export_json()
+            self.assertEqual(exported["counts"]["discovered_jobs"], 1)
+            self.assertNotIn("api_key_encrypted", exported["data"]["theirstack_config"])
+
+            merge_res = BackupRestoreService(session).import_json(exported, mode="merge")
+            self.assertEqual(merge_res["skipped"]["discovered_jobs"], 1)
+
+            replace_res = BackupRestoreService(session).import_json(exported, mode="replace")
+            self.assertEqual(replace_res["added"]["discovered_jobs"], 1)

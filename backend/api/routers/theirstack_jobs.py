@@ -80,6 +80,14 @@ def sync_theirstack_balance(ctx: AppContext = Depends(get_app_context)) -> dict[
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
+@router.post("/reset-cursor")
+def reset_theirstack_cursor(db: Session = Depends(get_db)) -> dict[str, Any]:
+    repo = TheirStackConfigRepository(db)
+    repo.reset_cursor()
+    db.commit()
+    return repo.to_masked_dict()
+
+
 @router.post("/preview-count")
 def preview_theirstack_count(ctx: AppContext = Depends(get_app_context)) -> dict[str, Any]:
     try:

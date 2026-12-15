@@ -91,6 +91,7 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
   const [fetching, setFetching] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [syncingBalance, setSyncingBalance] = useState(false);
+  const [resettingCursor, setResettingCursor] = useState(false);
   const [preview, setPreview] = useState<TheirStackPreviewResult | null>(null);
   const [busyJobId, setBusyJobId] = useState<number | null>(null);
   const [showFilters, setShowFilters] = useState(false);
@@ -196,6 +197,23 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
       toast.error('Balance Check Failed', err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setSyncingBalance(false);
+    }
+  };
+
+  const handleResetCursor = async () => {
+    setResettingCursor(true);
+    try {
+      const updated = await api.resetTheirStackCursor();
+      setConfig(updated);
+      setPreview(null);
+      toast.success(
+        'Sync Cursor Reset',
+        'Cleared the rolling timestamp so widened filters can match older unseen jobs.',
+      );
+    } catch (err) {
+      toast.error('Reset Failed', err instanceof Error ? err.message : 'Could not reset cursor.');
+    } finally {
+      setResettingCursor(false);
     }
   };
 
@@ -373,6 +391,20 @@ export const JobsDiscoveryView: React.FC<JobsDiscoveryViewProps> = ({
               <span className="font-mono-tabular">
                 Last sync: {config?.last_sync_at ? formatLocalDateTime(config.last_sync_at) : 'Never'}
               </span>
+              {config?.last_discovered_at && (
+                <>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={handleResetCursor}
+                    disabled={resettingCursor || fetching}
+                    title="Clear the rolling sync timestamp so widened filters can match older unseen jobs (seen IDs stay excluded)"
+                    className="text-[#234aff] hover:underline font-semibold disabled:opacity-50"
+                  >
+                    {resettingCursor ? 'Resetting...' : 'Reset Cursor'}
+                  </button>
+                </>
+              )}
               {preview && (
                 <>
                   <span>·</span>

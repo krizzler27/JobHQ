@@ -20,6 +20,10 @@ from backend.services.theirstack_client import TheirStackApiError, TheirStackCli
 
 
 _SLUG_SPLIT_RE = re.compile(r"[^a-z0-9+.#-]+")
+_EXP_RANGE_RE = re.compile(
+    r"(?:minimum|min|at\s+least)?\s*(\d{1,2})\s*(?:(?:-|–|to)\s*(\d{1,2}))?\s*\+?\s*(?:years?|yrs?)\b",
+    re.IGNORECASE,
+)
 _KNOWN_TECH_SLUGS = {
     "c++": "c-plus-plus",
     "c#": "c-sharp",
@@ -111,6 +115,28 @@ def _score_job_against_profile(job: dict[str, Any], profile: dict[str, Any]) -> 
     if country and pref_countries and country in pref_countries:
         score += 5
         reasons.append(f"Country: {country}")
+
+    user_yrs = profile.get("years_experience")
+    if isinstance(user_yrs, int) and desc_lower:
+        exp_matches = _EXP_RANGE_RE.findall(desc_lower)
+        if exp_matches:
+            parsed_mins: list[tuple[int, int | None]] = []
+            for min_raw, max_raw in exp_matches:
+                try:
+                    min_val = int(min_raw)
+                    max_val = int(max_raw) if max_raw else None
+                    if 0 <= min_val <= 30:
+                        parsed_mins.append((min_val, max_val))
+                except ValueError:
+                    continue
+            if parsed_mins:
+                req_min, req_max = parsed_mins[0]
+                if user_yrs >= req_min and (req_max is None or user_yrs <= req_max + 2):
+                    score += 5
+                    reasons.append(f"Experience fit ({req_min}+ yrs)")
+                elif req_min > user_yrs + 1:
+                    score -= 10
+                    reasons.append(f"Asks {req_min}+ yrs (you have {user_yrs})")
 
     bounded = max(1, min(100, score))
     reason_text = "; ".join(reasons) if reasons else "Matched TheirStack filters"

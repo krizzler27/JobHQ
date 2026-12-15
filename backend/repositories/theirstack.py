@@ -93,6 +93,13 @@ class TheirStackConfigRepository:
         self.session.flush()
         return row
 
+    def reset_cursor(self) -> TheirStackConfig:
+        row = self.get_or_create()
+        row.last_discovered_at = ""
+        row.updated_at = now_iso()
+        self.session.flush()
+        return row
+
     def record_sync_result(
         self,
         *,

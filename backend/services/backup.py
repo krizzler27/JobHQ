@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.core.database import DatabaseManager
-from backend.core.models import Application, Interview, JobAlert, now_iso
+from backend.core.models import Application, DiscoveredJob, Interview, JobAlert, now_iso
 from backend.core.normalizers import (
     clean_http_url,
     normalize_company,
@@ -19,6 +19,7 @@ from backend.repositories.applications import ApplicationRepository
 from backend.repositories.candidate_profile import CandidateProfileRepository
 from backend.repositories.interviews import InterviewRepository
 from backend.repositories.profile import ProfileRepository
+from backend.repositories.theirstack import DiscoveredJobRepository, TheirStackConfigRepository
 
 
 class BackupRestoreService:
@@ -43,8 +44,18 @@ class BackupRestoreService:
             al.to_dict()
             for al in self.session.scalars(select(JobAlert).order_by(JobAlert.id.asc()))
         ]
+        discovered_jobs = [
+            dj.to_dict()
+            for dj in self.session.scalars(select(DiscoveredJob).order_by(DiscoveredJob.id.asc()))
+        ]
         profile = ProfileRepository(self.session).get_or_create().to_dict()
         candidate_profile = CandidateProfileRepository(self.session).get_or_create().to_dict()
+        ts_cfg = TheirStackConfigRepository(self.session).get_or_create()
+        theirstack_config = {
+            "daily_credit_limit": int(ts_cfg.daily_credit_limit or 10),
+            "max_age_days": int(ts_cfg.max_age_days or 5),
+            "direct_employer_only": bool(ts_cfg.direct_employer_only),
+        }
         return {
             "format": self.FORMAT_NAME,
             "version": self.FORMAT_VERSION,
@@ -53,13 +64,16 @@ class BackupRestoreService:
                 "applications": len(apps),
                 "interviews": len(ivs),
                 "job_alerts": len(alerts),
+                "discovered_jobs": len(discovered_jobs),
             },
             "data": {
                 "applications": apps,
                 "interviews": ivs,
                 "job_alerts": alerts,
+                "discovered_jobs": discovered_jobs,
                 "profile_settings": profile,
                 "candidate_profile": candidate_profile,
+                "theirstack_config": theirstack_config,
             },
         }
 
@@ -78,8 +92,10 @@ class BackupRestoreService:
         apps_in = data_obj.get("applications", [])
         ivs_in = data_obj.get("interviews", [])
         alerts_in = data_obj.get("job_alerts", [])
+        discovered_in = data_obj.get("discovered_jobs", [])
         profile_in = data_obj.get("profile_settings")
         candidate_in = data_obj.get("candidate_profile")
+        theirstack_in = data_obj.get("theirstack_config")
 
         if not isinstance(apps_in, list) or not isinstance(ivs_in, list) or not isinstance(alerts_in, list):
             raise ValueError(
@@ -89,14 +105,16 @@ class BackupRestoreService:
         app_repo = ApplicationRepository(self.session)
         iv_repo = InterviewRepository(self.session)
         alert_repo = JobAlertRepository(self.session)
+        discovered_repo = DiscoveredJobRepository(self.session)
 
-        added = {"applications": 0, "interviews": 0, "job_alerts": 0}
-        skipped = {"applications": 0, "interviews": 0, "job_alerts": 0}
+        added = {"applications": 0, "interviews": 0, "job_alerts": 0, "discovered_jobs": 0}
+        skipped = {"applications": 0, "interviews": 0, "job_alerts": 0, "discovered_jobs": 0}
         id_map: dict[int, int] = {}
 
         if mode == "replace":
             self.session.query(Interview).delete()
             self.session.query(JobAlert).delete()
+            self.session.query(DiscoveredJob).delete()
             self.session.query(Application).delete()
             self.session.flush()
 
@@ -290,6 +308,46 @@ class BackupRestoreService:
             if candidate_payload:
                 CandidateProfileRepository(self.session).update(candidate_payload)
                 profile_updated = True
+
+        if isinstance(discovered_in, list):
+            existing_ts_ids = (
+                set()
+                if mode == "replace"
+                else discovered_repo.existing_theirstack_ids(
+                    [
+                        int(row["theirstack_job_id"])
+                        for row in discovered_in
+                        if isinstance(row, dict) and row.get("theirstack_job_id") is not None
+                    ]
+                )
+            )
+            to_create: list[dict[str, Any]] = []
+            for row in discovered_in:
+                if not isinstance(row, dict) or row.get("theirstack_job_id") is None:
+                    continue
+                ts_id = int(row["theirstack_job_id"])
+                if ts_id in existing_ts_ids:
+                    skipped["discovered_jobs"] += 1
+                    continue
+                existing_ts_ids.add(ts_id)
+                old_app_id = row.get("application_id")
+                mapped_app_id = id_map.get(old_app_id) if isinstance(old_app_id, int) else None
+                to_create.append({**row, "application_id": mapped_app_id})
+            if to_create:
+                created_jobs = discovered_repo.create_many(to_create)
+                for created_job, src_row in zip(created_jobs, to_create):
+                    if src_row.get("application_id") is not None:
+                        created_job.application_id = src_row["application_id"]
+                added["discovered_jobs"] += len(created_jobs)
+
+        if include_profile and isinstance(theirstack_in, dict):
+            ts_repo = TheirStackConfigRepository(self.session)
+            ts_repo.update_config(
+                daily_credit_limit=theirstack_in.get("daily_credit_limit"),
+                max_age_days=theirstack_in.get("max_age_days"),
+                direct_employer_only=theirstack_in.get("direct_employer_only"),
+            )
+            profile_updated = True
 
         self.session.flush()
         return {
