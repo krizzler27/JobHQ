@@ -37,10 +37,11 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          enable-cache: false
 
       - name: Install Linux Tauri dependencies
         if: matrix.platform == 'ubuntu-22.04'
@@ -52,9 +53,14 @@ jobs:
         run: npm ci
 
       - name: Install Python dependencies
+        shell: bash
         run: |
           uv python install
-          uv sync --locked
+          if [ "${{ matrix.platform }}" = "macos-latest" ]; then
+            uv sync --locked --no-cache || CMAKE_ARGS="-DGGML_METAL=on" uv sync --locked --no-binary-package llama-cpp-python
+          else
+            uv sync --locked --no-cache
+          fi
 
       - name: Build Python backend sidecar
         run: uv run --with pyinstaller pyinstaller jobhq_backend.spec --noconfirm --distpath dist_backend
